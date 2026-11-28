@@ -13,6 +13,7 @@ async function api(path, method='GET', data) {
   return result;
 }
 function Logo(){return <img className="logo-icon" src="/assets/kostu-seal.webp" alt="KOSTÜ"/>;}
+function Wordmark({className=''}){return <span className={'kostu-wordmark-parts '+className} role="img" aria-label="KOSTÜ Kocaeli Sağlık ve Teknoloji Üniversitesi"><img src="/assets/kostu-wordmark-left.webp" alt=""/><img src="/assets/kostu-wordmark-right.webp" alt=""/></span>;}
 function Pill({children,tone='neutral'}){return <span className={'pill '+tone}>{children}</span>;}
 const emptyPerson={firstName:'',lastName:'',phone:''};
 function PersonFields({value,setValue,exitOnly=false}){
@@ -133,7 +134,7 @@ function Login({onSuccess}){
     <p>QR ile hızlı kayıt, görevli tarafından manuel giriş ve gerçek zamanlı ziyaretçi takibi.</p></div>
     <div className="auth-decor"><span>◈</span><span>◈</span><span>◈</span></div>
   </div><div className="auth-right"><div className="login-box">
-    <div className="login-brand"><img className="login-wordmark" src="/assets/kostu-wordmark.webp" alt="KOSTÜ Kocaeli Sağlık ve Teknoloji Üniversitesi"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
+    <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
     <form onSubmit={submit}><label>E-posta<input required type="email" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Şifre<input required type="password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
@@ -345,7 +346,7 @@ function Dashboard({user,onLogout}){
     <div className="sidebar-bottom"><div className="avatar">{user.name?.slice(0,1).toLocaleUpperCase('tr')}</div>
       <div className="account-text"><strong>{user.name}</strong><small>{user.role==='admin'?'Yönetici':'Güvenlik görevlisi'}</small></div>
       <button title="Çıkış yap" className="logout" onClick={logout}>↪</button></div>
-  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb"><img className="topbar-wordmark" src="/assets/kostu-wordmark.webp" alt="KOSTÜ"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div>
+  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb"><Wordmark className="topbar-wordmark"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div>
     <div><Pill tone="green">● Sistem paneli</Pill></div></div>
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>

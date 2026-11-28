@@ -108,3 +108,9 @@ input:focus,select:focus{border-color:#189B4A;box-shadow:0 0 0 3px #189B4A20}
   .filters .check{flex:1 1 auto}
   .history-count{margin-left:0}
 }
+
+.kostu-wordmark-parts{display:flex;align-items:center;overflow:hidden;flex-shrink:0}
+.kostu-wordmark-parts img{display:block;width:50%;height:100%;object-fit:contain}
+.login-wordmark{display:flex;width:220px;height:102px}
+.topbar-wordmark{display:flex;width:112px;height:52px;object-fit:initial}
+@media(max-width:700px){.topbar-wordmark{width:82px;height:40px}}
