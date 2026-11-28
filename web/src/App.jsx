@@ -12,7 +12,7 @@ async function api(path, method='GET', data) {
   if(!response.ok) throw new Error(result.error||'İşlem tamamlanamadı.');
   return result;
 }
-function Logo(){return <span className="logo-icon">◈</span>;}
+function Logo(){return <img className="logo-icon" src="/assets/kostu-seal.webp" alt="KOSTÜ"/>;}
 function Pill({children,tone='neutral'}){return <span className={'pill '+tone}>{children}</span>;}
 const emptyPerson={firstName:'',lastName:'',phone:''};
 function PersonFields({value,setValue,exitOnly=false}){
@@ -133,7 +133,7 @@ function Login({onSuccess}){
     <p>QR ile hızlı kayıt, görevli tarafından manuel giriş ve gerçek zamanlı ziyaretçi takibi.</p></div>
     <div className="auth-decor"><span>◈</span><span>◈</span><span>◈</span></div>
   </div><div className="auth-right"><div className="login-box">
-    <div className="mobile-brand"><Logo/><b>GÜVENLİK</b></div>
+    <div className="login-brand"><img className="login-wordmark" src="/assets/kostu-wordmark.webp" alt="KOSTÜ Kocaeli Sağlık ve Teknoloji Üniversitesi"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
     <form onSubmit={submit}><label>E-posta<input required type="email" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Şifre<input required type="password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
@@ -307,18 +307,23 @@ function AuditLogs(){
 }
 function Dashboard({user,onLogout}){
   const [tab,setTab]=useState('overview'),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
+    [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
   const load=useCallback(async()=>{
     try{
+      const params=new URLSearchParams({active:activeOnly?'1':'0',q:query,page:String(page),limit:'50'});
+      if(dateFrom)params.set('from',dateFrom);
+      if(dateTo)params.set('to',dateTo);
+      if(method)params.set('method',method);
       const [a,b]=await Promise.all([
-        api('/visits?active='+(activeOnly?'1':'0')+'&q='+encodeURIComponent(query)+'&page='+page+'&limit=50'),
+        api('/visits?'+params.toString()),
         api('/reports/summary')
       ]);
       setVisits(a.visits);setTotal(a.total);setSummary(b);setFailure('');
     }catch(e){setFailure(e.message);}
-  },[query,activeOnly,page]);
-  useEffect(()=>{setPage(1);},[query,activeOnly]);
+  },[query,activeOnly,page,dateFrom,dateTo,method]);
+  useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
     const events=new EventSource('/api/events');
@@ -340,7 +345,7 @@ function Dashboard({user,onLogout}){
     <div className="sidebar-bottom"><div className="avatar">{user.name?.slice(0,1).toLocaleUpperCase('tr')}</div>
       <div className="account-text"><strong>{user.name}</strong><small>{user.role==='admin'?'Yönetici':'Güvenlik görevlisi'}</small></div>
       <button title="Çıkış yap" className="logout" onClick={logout}>↪</button></div>
-  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb">Yönetim Paneli <span>/</span> {labels[tab]}</div>
+  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb"><img className="topbar-wordmark" src="/assets/kostu-wordmark.webp" alt="KOSTÜ"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div>
     <div><Pill tone="green">● Sistem paneli</Pill></div></div>
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
@@ -349,8 +354,13 @@ function Dashboard({user,onLogout}){
         {[['İçerideki kişiler',fmt(summary.active),'inside'],['Bugünkü girişler',fmt(summary.today),'daily'],['QR kayıtları',fmt(summary.qr),'qrstat'],['Manuel kayıtlar',fmt(summary.manual),'manual']].map(([label,count,style])=>
           <div className={'stat-card '+style} key={label}><span>{label}</span><strong>{count}</strong><small>Güncel veritabanı bilgisi</small></div>)}</div>
         <section className="section-card table-section"><div className="section-heading"><div><h3>{user.role==='admin'?'Tüm ziyaretçi geçmişi':'Ziyaret kayıtları'}</h3><p className="muted">Girişler, çıkışlar ve kayıt yöntemlerini takip edin.</p></div></div>
-          <div className="filters"><input aria-label="Kayıt ara" placeholder="Ad, soyad veya telefon ile ara…" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <div className="filters">
+            <input aria-label="Kayıt ara" placeholder="Ad, soyad veya telefon ile ara…" value={query} onChange={e=>setQuery(e.target.value)}/>
+            <label className="date-filter">Başlangıç tarihi<input type="date" value={dateFrom} max={dateTo||undefined} onChange={e=>setDateFrom(e.target.value)}/></label>
+            <label className="date-filter">Bitiş tarihi<input type="date" value={dateTo} min={dateFrom||undefined} onChange={e=>setDateTo(e.target.value)}/></label>
+            <label className="method-filter">Kayıt yöntemi<select value={method} onChange={e=>setMethod(e.target.value)}><option value="">Tümü</option><option value="qr">QR</option><option value="manual">Manuel</option></select></label>
             {user.role==='admin'&&<label className="check"><input type="checkbox" checked={activeOnly} onChange={e=>setActiveOnly(e.target.checked)}/> Yalnızca içeridekiler</label>}
+            <button type="button" className="secondary clear-filters" onClick={()=>{setQuery('');setDateFrom('');setDateTo('');setMethod('');setActiveOnly(user.role!=='admin');}}>Filtreleri temizle</button>
             <span className="history-count">{total} kayıt</span></div>
           <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>DURUM / İŞLEM</th></tr></thead>
             <tbody>{visits.length?visits.map(v=><tr key={v.id}><td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td>

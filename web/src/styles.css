@@ -59,3 +59,52 @@
 .report-export-actions,.audit-actions{display:flex;gap:10px;flex-wrap:wrap}
 .download-link{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-size:13px}
 @media(max-width:700px){.report-export-actions,.audit-actions{display:grid;grid-template-columns:1fr}.audit-actions{width:100%}}
+
+
+/* KOSTÜ kurumsal kimliği ve ziyaretçi geçmişi filtreleri */
+:root{color:#1f2d40;background:#f6f8fb}
+body{background:#f6f8fb}
+.primary{background:#189B4A}
+.primary:hover:not(:disabled){background:#147d3c}
+.logo-icon{display:inline-block;width:42px;height:42px;object-fit:contain;background:#fff;border:1px solid #e1ece4;padding:2px;border-radius:12px;flex-shrink:0}
+.auth-left{background:linear-gradient(145deg,#093A56,#062638)}
+.auth-message h1 span{color:#70d19a}
+.auth-decor{color:#0f5360}
+.sidebar{background:#093A56}
+.menu-item.selected,.menu-item:hover{background:#124b40;color:#fff}
+.avatar{background:#189B4A}
+.topbar{background:#fff}
+.breadcrumb{display:flex;align-items:center;gap:3px}
+.topbar-wordmark{width:112px;height:48px;object-fit:contain;margin-right:14px}
+.login-brand{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-bottom:28px}
+.login-wordmark{display:block;width:min(100%,220px);height:auto;object-fit:contain}
+.login-brand span{font-size:12px;font-weight:750;color:#093A56;letter-spacing:.2px}
+.pill.info{background:#e8f5ec;color:#16743e}
+.section-icon{color:#189B4A}
+input:focus,select:focus{border-color:#189B4A;box-shadow:0 0 0 3px #189B4A20}
+.big-symbol{background:#e8f5ec;color:#189B4A}
+.qr-card{background:#093A56}
+.qr-ribbon{background:#189B4A}
+.qr-ribbon .logo-icon{background:#fff;border:0;padding:2px;width:31px;height:31px;border-radius:8px}
+.exit-btn{background:#e8f5ec;color:#16743e}
+.report-stat.blue{border-top-color:#189B4A}
+.report-stat.purple{border-top-color:#093A56}
+.legend-entry,.entry-bar{background:#189B4A}
+.legend-exit,.exit-bar{background:#093A56}
+.public-layout{background:linear-gradient(140deg,#edf5ef,#f7f9fb)}
+.filters{display:flex;align-items:end;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+.filters>input{max-width:260px;flex:1 1 220px}
+.filters .date-filter{min-width:140px;max-width:170px;flex:1 1 140px;font-size:11px}
+.filters .date-filter input{max-width:none;min-width:0;padding:10px 9px;margin-top:6px}
+.filters .method-filter{min-width:130px;max-width:150px;flex:1 1 130px;font-size:11px}
+.filters .method-filter select{padding:10px 9px;margin-top:6px}
+.filters .check{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:500;flex:0 0 auto}
+.filters .clear-filters{padding:10px 12px;flex:0 0 auto}
+.history-count{margin-left:auto}
+@media(max-width:700px){
+  .topbar-wordmark{width:82px;height:40px;margin-right:7px}
+  .filters>input{max-width:none;flex:1 1 100%}
+  .filters .date-filter,.filters .method-filter{max-width:none;min-width:calc(50% - 8px);flex:1 1 calc(50% - 8px)}
+  .filters .check{flex:1 1 auto}
+  .history-count{margin-left:0}
+}

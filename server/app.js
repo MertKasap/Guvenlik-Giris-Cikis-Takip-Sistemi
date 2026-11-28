@@ -127,8 +127,14 @@ app.post('/api/visits/qr',qrLimit,wrap(async(req,res)=>{
   res.status(201).json(await createVisit(cleanPerson(req.body),'qr',null));
 }));
 app.get('/api/visits',auth,wrap(async(req,res)=>{
+  const {from,to}=readDateRange(req.query);
+  const method=String(req.query.method||'').trim();
+  if(method&&!['qr','manual'].includes(method)) throw error('Geçersiz kayıt yöntemi.');
   const where=[],params=[];
   if(req.user.role!=='admin'||req.query.active==='1') where.push('exit_at IS NULL');
+  if(from){where.push('entry_at >= ?');params.push(from+' 00:00:00');}
+  if(to){where.push('entry_at < DATE_ADD(?, INTERVAL 1 DAY)');params.push(to);}
+  if(method){where.push('method=?');params.push(method);}
   const q=String(req.query.q||'').trim().slice(0,80);
   if(q) {where.push('(first_name LIKE ? OR last_name LIKE ? OR phone LIKE ?)');params.push(...Array(3).fill(`%${q}%`));}
   const page=Math.max(1,Math.min(100000,Number.parseInt(req.query.page,10)||1));
