@@ -12,7 +12,8 @@ async function api(path, method='GET', data) {
   if(!response.ok) throw new Error(result.error||'İşlem tamamlanamadı.');
   return result;
 }
-function Logo(){return <span className="logo-icon">◈</span>;}
+function Logo(){return <img className="logo-icon" src="/assets/kostu-seal.webp" alt="KOSTÜ"/>;}
+function Wordmark({className=''}){return <span className={'kostu-wordmark-parts '+className} role="img" aria-label="KOSTÜ Kocaeli Sağlık ve Teknoloji Üniversitesi"><img src="/assets/kostu-wordmark-left.webp" alt=""/><img src="/assets/kostu-wordmark-right.webp" alt=""/></span>;}
 function Pill({children,tone='neutral'}){return <span className={'pill '+tone}>{children}</span>;}
 const emptyPerson={firstName:'',lastName:'',phone:''};
 function PersonFields({value,setValue,exitOnly=false}){
@@ -133,7 +134,7 @@ function Login({onSuccess}){
     <p>QR ile hızlı kayıt, görevli tarafından manuel giriş ve gerçek zamanlı ziyaretçi takibi.</p></div>
     <div className="auth-decor"><span>◈</span><span>◈</span><span>◈</span></div>
   </div><div className="auth-right"><div className="login-box">
-    <div className="mobile-brand"><Logo/><b>GÜVENLİK</b></div>
+    <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
     <form onSubmit={submit}><label>E-posta<input required type="email" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
       <label>Şifre<input required type="password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
@@ -286,7 +287,7 @@ function AuditLogs(){
   },[from,to,page]);
   useEffect(()=>{setPage(1);},[from,to]);
   useEffect(()=>{load();},[load]);
-  const actionName={entry:'Giriş kaydı',exit:'Çıkış kaydı',staff_create:'Personel hesabı oluşturma',password_reset:'Personel şifresi sıfırlama'};
+  const actionName={entry:'Giriş kaydı',exit:'Çıkış kaydı',staff_create:'Personel hesabı oluşturma',password_reset:'Personel şifresi sıfırlama',visit_archive:'Ziyaretçi kaydını arşivleme',visit_restore:'Ziyaretçi kaydını geri yükleme'};
   const pageCount=Math.max(1,Math.ceil(data.total/50));
   return <section className="section-card audit-card"><div className="section-heading"><div><h3>İşlem geçmişi</h3><p className="muted">Ziyaretçi ve yönetici işlemleri; işlemi yapan kişi ve zaman bilgisiyle listelenir.</p></div>
       <div className="audit-actions"><a className="secondary download-link" href={'/api/export/audit.csv?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)}>CSV indir</a>
@@ -305,20 +306,77 @@ function AuditLogs(){
         <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
   </section>;
 }
+function ArchiveRecords(){
+  const [q,setQ]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),
+    [page,setPage]=useState(1),[data,setData]=useState({visits:[],total:0}),
+    [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+  const load=useCallback(async()=>{
+    setBusy(true);setError('');
+    try{
+      const params=new URLSearchParams({q,page:String(page)});
+      if(from)params.set('from',from);
+      if(to)params.set('to',to);
+      setData(await api('/visits/archived?'+params.toString()));
+    }catch(e){setError(e.message);}
+    finally{setBusy(false);}
+  },[q,from,to,page]);
+  useEffect(()=>{setPage(1);},[q,from,to]);
+  useEffect(()=>{load();},[load]);
+  async function restoreVisit(visit){
+    if(!confirm('Ziyaretçi kaydı #'+visit.id+' normal ziyaretçi geçmişine geri yüklensin mi?'))return;
+    setBusy(true);setError('');setNotice('');
+    try{
+      await api('/visits/'+visit.id+'/restore','PATCH');
+      setNotice('Kayıt #'+visit.id+' başarıyla geri yüklendi.');
+      await load();
+    }catch(e){setError(e.message);}
+    finally{setBusy(false);}
+  }
+  const pageCount=Math.max(1,Math.ceil(data.total/50));
+  return <section className="section-card archive-card">
+    <div className="section-heading"><div><h3>Arşivlenen ziyaretçiler</h3>
+      <p className="muted">Arşivlenen kayıtlar burada korunur. Geri yüklenen kayıtlar normal ziyaretçi geçmişinde yeniden görünür.</p></div>
+      <button className="secondary" type="button" disabled={busy} onClick={load}>↻ Yenile</button></div>
+    <Alert message={notice} kind="success"/><Alert message={error}/>
+    <div className="archive-filters">
+      <label>Ad, soyad veya telefon<input value={q} onChange={e=>setQ(e.target.value)} placeholder="Ziyaretçi ara…"/></label>
+      <label>Arşiv başlangıç tarihi<input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
+      <label>Arşiv bitiş tarihi<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label>
+      <button className="secondary" type="button" onClick={()=>{setQ('');setFrom('');setTo('');}}>Filtreleri temizle</button>
+    </div>
+    <div className="history-count archive-count">{data.total} arşivlenmiş kayıt</div>
+    <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>ARŞİVLENME</th><th>ARŞİVLEYEN</th><th>İŞLEM</th></tr></thead>
+      <tbody>{data.visits.length?data.visits.map(v=><tr key={v.id}>
+        <td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td><td>{v.phone}</td>
+        <td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
+        <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
+        <td><DateCell value={v.archivedAt}/></td><td>{v.archivedByName}</td>
+        <td><button className="restore-btn" type="button" disabled={busy} onClick={()=>restoreVisit(v)}>Geri yükle</button></td>
+      </tr>):<tr><td colSpan="8" className="empty-state">{busy?'Arşiv kayıtları yükleniyor…':'Arşivlenmiş ziyaretçi kaydı bulunmuyor.'}</td></tr>}</tbody></table></div>
+    <div className="pagination"><span>{data.total} kayıt · Sayfa {page}/{pageCount}</span>
+      <div><button className="secondary" disabled={page<=1||busy} onClick={()=>setPage(v=>v-1)}>Önceki</button>
+        <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
+  </section>;
+}
 function Dashboard({user,onLogout}){
   const [tab,setTab]=useState('overview'),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
+    [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
   const load=useCallback(async()=>{
     try{
+      const params=new URLSearchParams({active:activeOnly?'1':'0',q:query,page:String(page),limit:'50'});
+      if(dateFrom)params.set('from',dateFrom);
+      if(dateTo)params.set('to',dateTo);
+      if(method)params.set('method',method);
       const [a,b]=await Promise.all([
-        api('/visits?active='+(activeOnly?'1':'0')+'&q='+encodeURIComponent(query)+'&page='+page+'&limit=50'),
+        api('/visits?'+params.toString()),
         api('/reports/summary')
       ]);
       setVisits(a.visits);setTotal(a.total);setSummary(b);setFailure('');
     }catch(e){setFailure(e.message);}
-  },[query,activeOnly,page]);
-  useEffect(()=>{setPage(1);},[query,activeOnly]);
+  },[query,activeOnly,page,dateFrom,dateTo,method]);
+  useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
     const events=new EventSource('/api/events');
@@ -329,18 +387,24 @@ function Dashboard({user,onLogout}){
   async function exitVisit(id){if(!confirm('Kayıt #'+id+' için çıkış işlemi tamamlansın mı?'))return;setBusy(true);
     try{await api('/visits/'+id+'/exit','PATCH');setNotice('Kayıt #'+id+' için çıkış tamamlandı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}}
+  async function archiveVisit(id){
+    if(!confirm('Çıkışı tamamlanmış #'+id+' numaralı kayıt arşive taşınsın mı? Kayıt silinmeyecek ve gerektiğinde geri yüklenebilecek.'))return;
+    setBusy(true);setFailure('');setNotice('');
+    try{await api('/visits/'+id+'/archive','PATCH');setNotice('Kayıt #'+id+' arşive taşındı.');await load();}
+    catch(e){setFailure(e.message);}finally{setBusy(false);}
+  }
   async function logout(){await api('/auth/logout','POST').catch(()=>{});onLogout();}
   const fmt=x=>Number(x||0).toLocaleString('tr-TR');
-  const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
+  const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',archive:'Arşiv',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
   return <div className="app-layout"><aside className="sidebar">
     <div className="brand"><Logo/><div><strong>GÜVENLİK</strong><small>Giriş / Çıkış Yönetimi</small></div></div>
     <div className="menu-label">YÖNETİM</div>
-    {[['overview','▦','Genel bakış'],['visits','☷','Ziyaret kayıtları'],['entry','✎','Manuel kayıt'],['qr','▦','QR kod noktası'],['reports','▥','Raporlar'],...(user.role==='admin'?[['audit','◷','İşlem geçmişi'],['staff','♙','Personel yönetimi']]:[])].map(([key,ico,title])=>
+    {[['overview','▦','Genel bakış'],['visits','☷','Ziyaret kayıtları'],...(user.role==='admin'?[['archive','▤','Arşiv']]:[]),['entry','✎','Manuel kayıt'],['qr','▦','QR kod noktası'],['reports','▥','Raporlar'],...(user.role==='admin'?[['audit','◷','İşlem geçmişi'],['staff','♙','Personel yönetimi']]:[])].map(([key,ico,title])=>
       <button key={key} className={'menu-item '+(tab===key?'selected':'')} onClick={()=>setTab(key)}><span>{ico}</span>{title}</button>)}
     <div className="sidebar-bottom"><div className="avatar">{user.name?.slice(0,1).toLocaleUpperCase('tr')}</div>
       <div className="account-text"><strong>{user.name}</strong><small>{user.role==='admin'?'Yönetici':'Güvenlik görevlisi'}</small></div>
       <button title="Çıkış yap" className="logout" onClick={logout}>↪</button></div>
-  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb">Yönetim Paneli <span>/</span> {labels[tab]}</div>
+  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb"><Wordmark className="topbar-wordmark"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div>
     <div><Pill tone="green">● Sistem paneli</Pill></div></div>
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
@@ -349,19 +413,25 @@ function Dashboard({user,onLogout}){
         {[['İçerideki kişiler',fmt(summary.active),'inside'],['Bugünkü girişler',fmt(summary.today),'daily'],['QR kayıtları',fmt(summary.qr),'qrstat'],['Manuel kayıtlar',fmt(summary.manual),'manual']].map(([label,count,style])=>
           <div className={'stat-card '+style} key={label}><span>{label}</span><strong>{count}</strong><small>Güncel veritabanı bilgisi</small></div>)}</div>
         <section className="section-card table-section"><div className="section-heading"><div><h3>{user.role==='admin'?'Tüm ziyaretçi geçmişi':'Ziyaret kayıtları'}</h3><p className="muted">Girişler, çıkışlar ve kayıt yöntemlerini takip edin.</p></div></div>
-          <div className="filters"><input aria-label="Kayıt ara" placeholder="Ad, soyad veya telefon ile ara…" value={query} onChange={e=>setQuery(e.target.value)}/>
+          <div className="filters">
+            <input aria-label="Kayıt ara" placeholder="Ad, soyad veya telefon ile ara…" value={query} onChange={e=>setQuery(e.target.value)}/>
+            <label className="date-filter">Başlangıç tarihi<input type="date" value={dateFrom} max={dateTo||undefined} onChange={e=>setDateFrom(e.target.value)}/></label>
+            <label className="date-filter">Bitiş tarihi<input type="date" value={dateTo} min={dateFrom||undefined} onChange={e=>setDateTo(e.target.value)}/></label>
+            <label className="method-filter">Kayıt yöntemi<select value={method} onChange={e=>setMethod(e.target.value)}><option value="">Tümü</option><option value="qr">QR</option><option value="manual">Manuel</option></select></label>
             {user.role==='admin'&&<label className="check"><input type="checkbox" checked={activeOnly} onChange={e=>setActiveOnly(e.target.checked)}/> Yalnızca içeridekiler</label>}
+            <button type="button" className="secondary clear-filters" onClick={()=>{setQuery('');setDateFrom('');setDateTo('');setMethod('');setActiveOnly(user.role!=='admin');}}>Filtreleri temizle</button>
             <span className="history-count">{total} kayıt</span></div>
           <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>DURUM / İŞLEM</th></tr></thead>
             <tbody>{visits.length?visits.map(v=><tr key={v.id}><td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td>
               <td>{v.phone}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
               <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
-              <td>{v.exitAt?<Pill>Çıkış yaptı</Pill>:<button disabled={busy} className="exit-btn" onClick={()=>exitVisit(v.id)}>Çıkış ver →</button>}</td></tr>):
+              <td>{v.exitAt?<span className="row-actions"><Pill>Çıkış yaptı</Pill>{user.role==='admin'&&<button type="button" disabled={busy} className="archive-btn" onClick={()=>archiveVisit(v.id)}>Arşivle</button>}</span>:<button disabled={busy} className="exit-btn" onClick={()=>exitVisit(v.id)}>Çıkış ver →</button>}</td></tr>):
               <tr><td className="empty-state" colSpan="6">Henüz bu filtreye uygun kayıt bulunmuyor.</td></tr>}</tbody></table></div>
           <div className="pagination"><span>{total} kayıt · Sayfa {page}/{Math.max(1,Math.ceil(total/50))}</span>
             <div><button className="secondary" disabled={page<=1} onClick={()=>setPage(v=>v-1)}>Önceki</button>
               <button className="secondary" disabled={page>=Math.max(1,Math.ceil(total/50))} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
         </section></>}
+      {tab==='archive'&&user.role==='admin'&&<ArchiveRecords/>}
       {tab==='entry'&&<div className="center-column"><ManualEntry afterAdd={load}/></div>}
       {tab==='qr'&&<div className="center-column"><QrStation/></div>}
       {tab==='reports'&&<Reports isAdmin={user.role==='admin'}/>}

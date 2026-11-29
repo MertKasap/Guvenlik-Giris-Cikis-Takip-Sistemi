@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPerson, normalizePhone, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell } from './core.js';
+import { cleanPerson, normalizePhone, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition } from './core.js';
 
 process.env.QR_SIGNING_SECRET='unique-test-secret-longer-than-thirty-two-characters';
 
@@ -45,4 +45,16 @@ test('CSV hücreleri Excel formül enjeksiyonuna karşı güvenli yazılır',()=
   assert.equal(csvCell('Ali "Test"'),'"Ali ""Test"""');
   assert.equal(csvCell('=1+1'),"\"'=1+1\"");
   assert.equal(csvCell('normal'),'"normal"');
+});
+
+test('Aktif ziyaretçi arşivlenemez; yalnızca çıkışı tamamlanan kayıt arşivlenir',()=>{
+  const completed={exit_at:'2026-11-29 10:30:00',archived_at:null};
+  assert.equal(validateArchiveTransition(completed,'archive'),true);
+  assert.throws(()=>validateArchiveTransition({exit_at:null,archived_at:null},'archive'),e=>e.status===409);
+  assert.throws(()=>validateArchiveTransition({...completed,archived_at:'2026-11-29 11:00:00'},'archive'),e=>e.status===409);
+});
+test('Arşivlenmiş kayıt geri yüklenebilir; arşivde olmayan kayıt geri yüklenemez',()=>{
+  assert.equal(validateArchiveTransition({exit_at:'2026-11-29 10:30:00',archived_at:'2026-11-29 11:00:00'},'restore'),true);
+  assert.throws(()=>validateArchiveTransition({exit_at:'2026-11-29 10:30:00',archived_at:null},'restore'),e=>e.status===409);
+  assert.throws(()=>validateArchiveTransition(null,'restore'),e=>e.status===404);
 });

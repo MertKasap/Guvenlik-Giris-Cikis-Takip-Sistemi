@@ -26,6 +26,8 @@ const schema = [
     phone VARCHAR(20) NOT NULL,
     entry_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     exit_at DATETIME NULL,
+    archived_at DATETIME NULL,
+    archived_by BIGINT UNSIGNED NULL,
     method ENUM('qr','manual') NOT NULL,
     receipt_hash CHAR(64) NOT NULL UNIQUE,
     created_by BIGINT UNSIGNED NULL,
@@ -59,6 +61,12 @@ export async function initDatabase() {
     if(!rows.length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
   await ensureColumn('users','session_version','INT NOT NULL DEFAULT 0');
+  await ensureColumn('visits','archived_at','DATETIME NULL');
+  await ensureColumn('visits','archived_by','BIGINT UNSIGNED NULL');
+  const [archiveIndexes]=await db.execute(
+    "SELECT 1 FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='visits' AND INDEX_NAME='idx_visits_archived'"
+  );
+  if(!archiveIndexes.length) await db.query('ALTER TABLE visits ADD INDEX idx_visits_archived (archived_at)');
   await ensureColumn('audit_logs','target_user_id','BIGINT UNSIGNED NULL');
   await ensureColumn('audit_logs','details','VARCHAR(255) NULL');
   const [auditIndexes]=await db.execute(
