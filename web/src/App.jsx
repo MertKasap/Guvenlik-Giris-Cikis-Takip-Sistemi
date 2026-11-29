@@ -14,6 +14,15 @@ async function api(path, method='GET', data) {
 }
 function Logo(){return <img className="logo-icon" src="/assets/kostu-seal.webp" alt="KOSTÜ"/>;}
 function Wordmark({className=''}){return <span className={'kostu-wordmark-parts '+className} role="img" aria-label="KOSTÜ Kocaeli Sağlık ve Teknoloji Üniversitesi"><img src="/assets/kostu-wordmark-left.webp" alt=""/><img src="/assets/kostu-wordmark-right.webp" alt=""/></span>;}
+function ThemeToggle({theme,onToggle,className=''}) {
+  const dark=theme==='dark';
+  return <button type="button" className={'theme-toggle '+className} onClick={onToggle}
+    aria-label={dark?'Açık temaya geç':'Koyu temaya geç'} aria-pressed={dark}
+    title={dark?'Açık temaya geç':'Koyu temaya geç'}>
+    <span className="theme-toggle-icon" aria-hidden="true">{dark?'☀':'☾'}</span>
+    <span className="theme-toggle-label">{dark?'Gündüz':'Gece'}</span>
+  </button>;
+}
 function Pill({children,tone='neutral'}){return <span className={'pill '+tone}>{children}</span>;}
 const emptyPerson={firstName:'',lastName:'',phone:''};
 function PersonFields({value,setValue,exitOnly=false}){
@@ -39,7 +48,7 @@ function PersonFields({value,setValue,exitOnly=false}){
   </div>;
 }
 function Alert({message,kind='error'}){return message?<div className={'alert '+kind}>{message}</div>:null;}
-function PublicForm(){
+function PublicForm({theme,toggleTheme}){
   const params=new URLSearchParams(window.location.search);
   const mode=params.get('mode'),token=params.get('token');
   const isExit=mode==='exit';
@@ -96,7 +105,7 @@ function PublicForm(){
     }catch(err){setError(err.message);}finally{setBusy(false);}
   }
   return <div className="public-layout"><div className="public-card">
-    <header className="public-header"><Logo/><span>Güvenlik Giriş-Çıkış</span><Pill tone="info">QR İşlemi</Pill></header>
+    <header className="public-header"><Logo/><span>Güvenlik Giriş-Çıkış</span><ThemeToggle theme={theme} onToggle={toggleTheme} className="public-theme-toggle"/><Pill tone="info">QR İşlemi</Pill></header>
     {result?<div className="success-view"><div className="success-icon">✓</div><h1>{isExit?'Çıkış tamamlandı':'Giriş kaydı oluşturuldu'}</h1>
       <p>{isExit?'Çıkış zamanınız sisteme işlendi.':'Girişiniz kaydedildi. Çıkış işlemi için aşağıdaki özel kodu saklayın.'}</p>
       {!isExit&&<div className="receipt"><small>Kişisel çıkış kodunuz</small>
@@ -123,7 +132,7 @@ function PublicForm(){
       <button className="primary full" disabled={busy}>{busy?'İşleniyor…':isExit?'Çıkış işlemini tamamla':'Giriş kaydını oluştur'}</button>
     </form></>}</div><div className="public-footer">QR kodlar kısa süreli geçerlidir. Süresi dolarsa güvenlik görevlisinden yeni kod isteyin.</div></div>;
 }
-function Login({onSuccess}){
+function Login({onSuccess,theme,toggleTheme}){
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   async function submit(e){e.preventDefault();setError('');setBusy(true);try{
     const r=await api('/auth/login','POST',{email,password});onSuccess(r.user);
@@ -133,7 +142,7 @@ function Login({onSuccess}){
     <div className="auth-message"><Pill tone="info">Yönetim Paneli</Pill><h1>Girişler kontrol altında.<br/><span>Kayıtlar tek ekranda.</span></h1>
     <p>QR ile hızlı kayıt, görevli tarafından manuel giriş ve gerçek zamanlı ziyaretçi takibi.</p></div>
     <div className="auth-decor"><span>◈</span><span>◈</span><span>◈</span></div>
-  </div><div className="auth-right"><div className="login-box">
+  </div><div className="auth-right"><ThemeToggle theme={theme} onToggle={toggleTheme} className="auth-theme-toggle"/><div className="login-box">
     <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
     <form onSubmit={submit}><label>E-posta<input required type="email" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
@@ -358,8 +367,8 @@ function ArchiveRecords(){
         <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
   </section>;
 }
-function Dashboard({user,onLogout}){
-  const [tab,setTab]=useState('overview'),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
+function Dashboard({user,onLogout,theme,toggleTheme}){
+  const [tab,setTab]=useState('overview'),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
@@ -393,19 +402,20 @@ function Dashboard({user,onLogout}){
     try{await api('/visits/'+id+'/archive','PATCH');setNotice('Kayıt #'+id+' arşive taşındı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}
   }
+  useEffect(()=>{if(!mobileMenuOpen)return;const closeOnEscape=e=>{if(e.key==='Escape')setMobileMenuOpen(false);};window.addEventListener('keydown',closeOnEscape);return()=>window.removeEventListener('keydown',closeOnEscape);},[mobileMenuOpen]);
   async function logout(){await api('/auth/logout','POST').catch(()=>{});onLogout();}
   const fmt=x=>Number(x||0).toLocaleString('tr-TR');
   const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',archive:'Arşiv',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
-  return <div className="app-layout"><aside className="sidebar">
+  return <div className="app-layout">{mobileMenuOpen&&<button type="button" className="mobile-menu-backdrop" aria-label="Menüyü kapat" onClick={()=>setMobileMenuOpen(false)}/>}<aside className={'sidebar '+(mobileMenuOpen?'mobile-open':'')}>
     <div className="brand"><Logo/><div><strong>GÜVENLİK</strong><small>Giriş / Çıkış Yönetimi</small></div></div>
     <div className="menu-label">YÖNETİM</div>
     {[['overview','▦','Genel bakış'],['visits','☷','Ziyaret kayıtları'],...(user.role==='admin'?[['archive','▤','Arşiv']]:[]),['entry','✎','Manuel kayıt'],['qr','▦','QR kod noktası'],['reports','▥','Raporlar'],...(user.role==='admin'?[['audit','◷','İşlem geçmişi'],['staff','♙','Personel yönetimi']]:[])].map(([key,ico,title])=>
-      <button key={key} className={'menu-item '+(tab===key?'selected':'')} onClick={()=>setTab(key)}><span>{ico}</span>{title}</button>)}
+      <button key={key} className={'menu-item '+(tab===key?'selected':'')} onClick={()=>{setTab(key);setMobileMenuOpen(false);}}><span>{ico}</span>{title}</button>)}
     <div className="sidebar-bottom"><div className="avatar">{user.name?.slice(0,1).toLocaleUpperCase('tr')}</div>
       <div className="account-text"><strong>{user.name}</strong><small>{user.role==='admin'?'Yönetici':'Güvenlik görevlisi'}</small></div>
       <button title="Çıkış yap" className="logout" onClick={logout}>↪</button></div>
-  </aside><main className="main-area"><div className="topbar"><div className="breadcrumb"><Wordmark className="topbar-wordmark"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div>
-    <div><Pill tone="green">● Sistem paneli</Pill></div></div>
+  </aside><main className="main-area"><div className="topbar"><div className="topbar-left"><button type="button" className="mobile-menu-toggle" aria-label={mobileMenuOpen?'Menüyü kapat':'Menüyü aç'} aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(v=>!v)}>{mobileMenuOpen?'×':'☰'}</button><div className="breadcrumb"><Wordmark className="topbar-wordmark"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div></div>
+    <div className="topbar-actions"><ThemeToggle theme={theme} onToggle={toggleTheme}/><Pill tone="green">● Sistem paneli</Pill></div></div>
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
       <Alert message={notice} kind="success"/><Alert message={failure}/>
@@ -443,11 +453,24 @@ function Dashboard({user,onLogout}){
 export default function App(){
   const params=new URLSearchParams(window.location.search);
   const publicMode=params.get('mode');
+  const [theme,setTheme]=useState(()=>{
+    try{
+      const saved=window.localStorage.getItem('kostu-theme');
+      if(saved==='dark'||saved==='light')return saved;
+      return window.matchMedia?.('(prefers-color-scheme: dark)').matches?'dark':'light';
+    }catch{return 'light';}
+  });
+  const toggleTheme=useCallback(()=>setTheme(current=>current==='dark'?'light':'dark'),[]);
   const [user,setUser]=useState(null),[loading,setLoading]=useState(true);
+  useEffect(()=>{
+    document.documentElement.dataset.theme=theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#0b1424':'#093A56');
+    try{window.localStorage.setItem('kostu-theme',theme);}catch{}
+  },[theme]);
   useEffect(()=>{if(['entry','exit'].includes(publicMode)){setLoading(false);return;}
     api('/auth/me').then(x=>setUser(x.user)).catch(()=>setUser(null)).finally(()=>setLoading(false));
   },[publicMode]);
-  if(['entry','exit'].includes(publicMode))return <PublicForm/>;
+  if(['entry','exit'].includes(publicMode))return <PublicForm theme={theme} toggleTheme={toggleTheme}/>;
   if(loading)return <div className="loading-screen"><Logo/> Sistem hazırlanıyor…</div>;
-  return user?<Dashboard user={user} onLogout={()=>setUser(null)}/>:<Login onSuccess={setUser}/>;
+  return user?<Dashboard user={user} onLogout={()=>setUser(null)} theme={theme} toggleTheme={toggleTheme}/>:<Login onSuccess={setUser} theme={theme} toggleTheme={toggleTheme}/>;
 }
