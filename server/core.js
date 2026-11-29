@@ -83,3 +83,23 @@ export function csvCell(input) {
   if (/^\s*[=+@-]/.test(value)) value="'"+value;
   return '"'+value.replace(/"/g,'""')+'"';
 }
+
+export function validateArchiveTransition(visit, action) {
+  if (!['archive', 'restore'].includes(action)) {
+    throw Object.assign(new Error('Geçersiz arşiv işlemi.'), { status: 400 });
+  }
+  if (!visit) {
+    throw Object.assign(new Error('Ziyaret kaydı bulunamadı.'), { status: 404 });
+  }
+  if (action === 'archive') {
+    if (visit.archived_at) {
+      throw Object.assign(new Error('Bu kayıt zaten arşivlenmiş.'), { status: 409 });
+    }
+    if (!visit.exit_at) {
+      throw Object.assign(new Error('İçeride görünen aktif ziyaretçi arşivlenemez. Önce çıkış işlemi yapılmalıdır.'), { status: 409 });
+    }
+  } else if (!visit.archived_at) {
+    throw Object.assign(new Error('Bu kayıt arşivde olmadığı için geri yüklenemez.'), { status: 409 });
+  }
+  return true;
+}

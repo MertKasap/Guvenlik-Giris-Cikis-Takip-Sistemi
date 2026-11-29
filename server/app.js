@@ -9,7 +9,7 @@ import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
-import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell } from './core.js';
+import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition } from './core.js';
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -130,7 +130,7 @@ app.get('/api/visits',auth,wrap(async(req,res)=>{
   const {from,to}=readDateRange(req.query);
   const method=String(req.query.method||'').trim();
   if(method&&!['qr','manual'].includes(method)) throw error('Geçersiz kayıt yöntemi.');
-  const where=[],params=[];
+  const where=['archived_at IS NULL'],params=[];
   if(req.user.role!=='admin'||req.query.active==='1') where.push('exit_at IS NULL');
   if(from){where.push('entry_at >= ?');params.push(from+' 00:00:00');}
   if(to){where.push('entry_at < DATE_ADD(?, INTERVAL 1 DAY)');params.push(to);}
@@ -144,6 +144,66 @@ app.get('/api/visits',auth,wrap(async(req,res)=>{
   const [visits]=await db.execute('SELECT id,first_name AS firstName,last_name AS lastName,phone,entry_at AS entryAt,exit_at AS exitAt,method FROM visits'+
     clause+' ORDER BY entry_at DESC,id DESC LIMIT ? OFFSET ?',[...params,limit,(page-1)*limit]);
   res.json({visits,total:Number(counts[0].total||0),page,limit});
+}));
+app.get('/api/visits/archived',auth,onlyAdmin,wrap(async(req,res)=>{
+  const {from,to}=readDateRange(req.query);
+  const where=['v.archived_at IS NOT NULL'],params=[];
+  if(from){where.push('v.archived_at >= ?');params.push(from+' 00:00:00');}
+  if(to){where.push('v.archived_at < DATE_ADD(?, INTERVAL 1 DAY)');params.push(to);}
+  const q=String(req.query.q||'').trim().slice(0,80);
+  if(q){where.push('(v.first_name LIKE ? OR v.last_name LIKE ? OR v.phone LIKE ?)');params.push(...Array(3).fill('%'+q+'%'));}
+  const page=Math.max(1,Math.min(100000,Number.parseInt(req.query.page,10)||1));
+  const limit=50,clause=' WHERE '+where.join(' AND ');
+  const [counts]=await db.execute('SELECT COUNT(*) AS total FROM visits v'+clause,params);
+  const [visits]=await db.execute(
+    `SELECT v.id,v.first_name AS firstName,v.last_name AS lastName,v.phone,
+      v.entry_at AS entryAt,v.exit_at AS exitAt,v.method,v.archived_at AS archivedAt,
+      COALESCE(u.name,'Bilinmiyor') AS archivedByName
+      FROM visits v LEFT JOIN users u ON u.id=v.archived_by`+
+    clause+' ORDER BY v.archived_at DESC,v.id DESC LIMIT ? OFFSET ?',
+    [...params,limit,(page-1)*limit]
+  );
+  res.json({visits,total:Number(counts[0].total||0),page,limit});
+}));
+async function setVisitArchiveState(id,actorId,action){
+  const connection=await db.getConnection();
+  try{
+    await connection.beginTransaction();
+    const [rows]=await connection.execute(
+      'SELECT id,exit_at,archived_at FROM visits WHERE id=? FOR UPDATE',[id]
+    );
+    validateArchiveTransition(rows[0],action);
+    const [result]=action==='archive'
+      ? await connection.execute('UPDATE visits SET archived_at=NOW(),archived_by=? WHERE id=? AND archived_at IS NULL',[actorId,id])
+      : await connection.execute('UPDATE visits SET archived_at=NULL,archived_by=NULL WHERE id=? AND archived_at IS NOT NULL',[id]);
+    if(!result.affectedRows) throw error('Kayıt durumu değiştirilemedi. Sayfayı yenileyip tekrar deneyin.',409);
+    const isArchive=action==='archive';
+    await connection.execute(
+      'INSERT INTO audit_logs (actor_id,visit_id,action,details) VALUES (?,?,?,?)',
+      [actorId,id,isArchive?'visit_archive':'visit_restore',
+        isArchive?'Süper Admin tarafından arşivlendi':'Süper Admin tarafından arşivden geri yüklendi']
+    );
+    await connection.commit();
+  }catch(err){
+    await connection.rollback();
+    throw err;
+  }finally{
+    connection.release();
+  }
+}
+app.patch('/api/visits/:id/archive',auth,onlyAdmin,wrap(async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<1) throw error('Geçersiz kayıt numarası.');
+  await setVisitArchiveState(id,req.user.id,'archive');
+  changed();
+  res.json({ok:true});
+}));
+app.patch('/api/visits/:id/restore',auth,onlyAdmin,wrap(async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<1) throw error('Geçersiz kayıt numarası.');
+  await setVisitArchiveState(id,req.user.id,'restore');
+  changed();
+  res.json({ok:true});
 }));
 app.patch('/api/visits/:id/exit',auth,wrap(async(req,res)=>{
   const id=Number(req.params.id);
