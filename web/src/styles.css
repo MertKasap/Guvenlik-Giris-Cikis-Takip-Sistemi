@@ -350,3 +350,34 @@ html[data-theme="dark"] .notification-empty{color:#9aabc2}
   .notification-dropdown{position:fixed;top:68px;right:12px;width:min(390px,calc(100vw - 24px))}
   .auth-campus-photo{height:48%}
 }
+
+/* Login refresh: full-bleed campus photo, stronger hierarchy and cleaner overlay */
+.auth-layout{grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr)}
+.auth-left{isolation:isolate;padding:44px clamp(34px,6vw,92px);background:#062638}
+.auth-campus-photo{position:absolute;inset:0;height:auto;overflow:hidden;z-index:0}
+.auth-campus-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 58%;filter:saturate(1.08) contrast(1.05);transform:scale(1.015)}
+.auth-campus-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,32,49,.57) 0%,rgba(3,32,49,.20) 38%,rgba(3,32,49,.78) 100%),linear-gradient(90deg,rgba(3,32,49,.26),rgba(3,32,49,.02))}
+.auth-left>.brand{position:relative;z-index:2;align-self:flex-start}
+.auth-left>.brand strong{font-size:18px;letter-spacing:.8px;text-shadow:0 2px 12px #001b2c80}
+.auth-left>.brand small{color:#e1edf4}
+.auth-message{position:relative;z-index:2;margin-top:auto;margin-bottom:clamp(30px,5vh,76px);max-width:620px}
+.auth-message h1{font-size:clamp(36px,3.65vw,60px);line-height:1.08;letter-spacing:-2px;margin:20px 0 17px;text-shadow:0 3px 22px #001b2c80}
+.auth-message h1 span{color:#7ce0a6}
+.auth-message p{max-width:460px;font-size:15px;line-height:1.7;color:#edf5f8;text-shadow:0 2px 12px #001b2c90}
+.auth-message .pill.info{background:rgba(7,56,79,.72);color:#e5f5ff;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(8px)}
+.login-box{width:min(100%,410px)}
+.login-brand{margin-bottom:25px}
+.login-box h2{font-size:30px;letter-spacing:-.7px}
+.login-box form{gap:17px}
+.login-box input{min-height:46px}
+html[data-theme="dark"] .login-brand span{color:#9db8d2}
+@media(max-width:1100px) and (min-width:701px){
+  .auth-left{padding:34px 6%}
+  .auth-message h1{font-size:clamp(32px,4.2vw,46px);letter-spacing:-1.5px}
+  .auth-message p{font-size:14px}
+}
+@media(max-width:700px){
+  .auth-layout{grid-template-columns:1fr}
+  .auth-left{display:none}
+  .auth-right{min-height:100dvh}
+}
