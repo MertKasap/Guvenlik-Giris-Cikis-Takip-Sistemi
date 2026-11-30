@@ -104,6 +104,13 @@ app.patch('/api/notifications/read-all',auth,wrap(async(req,res)=>{
   await db.execute('UPDATE notifications SET read_at=NOW() WHERE recipient_id=? AND read_at IS NULL',[req.user.id]);
   res.json({ok:true});
 }));
+app.delete('/api/notifications/read',auth,wrap(async(req,res)=>{
+  const [result]=await db.execute(
+    'DELETE FROM notifications WHERE recipient_id=? AND read_at IS NOT NULL',
+    [req.user.id]
+  );
+  res.json({ok:true,deleted:Number(result.affectedRows||0)});
+}));
 app.patch('/api/notifications/:id/read',auth,wrap(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isSafeInteger(id)||id<1)throw error('Geçersiz bildirim numarası.');
