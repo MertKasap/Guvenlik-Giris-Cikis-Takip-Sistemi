@@ -100,7 +100,7 @@ export async function initDatabase() {
   const testerEmail = process.env.TESTER_EMAIL?.trim().toLowerCase();
   const testerPassword = process.env.TESTER_PASSWORD;
   if (testerEmail && testerPassword) {
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(testerEmail) ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(testerEmail) ||
         testerPassword.length < 12 || testerPassword.length > 128) {
       throw new Error('TESTER_EMAIL veya TESTER_PASSWORD geçersiz.');
     }
