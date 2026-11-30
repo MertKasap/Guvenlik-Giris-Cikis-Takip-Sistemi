@@ -370,7 +370,7 @@ function ArchiveRecords(){
         <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
   </section>;
 }
-function NotificationCenter({notifications,unreadCount,open,onToggle,onRead,onReadAll}){
+function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,onRead,onReadAll,onDeleteRead}){
   const formatTime=value=>value?new Date(String(value).replace(' ','T')).toLocaleString('tr-TR',{
     day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
   }):'';
@@ -381,8 +381,13 @@ function NotificationCenter({notifications,unreadCount,open,onToggle,onRead,onRe
       {unreadCount>0&&<span className="notification-count">{unreadCount>99?'99+':unreadCount}</span>}
     </button>
     {open&&<div className="notification-dropdown" role="dialog" aria-label="Bildirimler">
-      <div className="notification-heading"><div><strong>Bildirimler</strong><small>{unreadCount} okunmamış</small></div>
-        <button type="button" disabled={!unreadCount} onClick={onReadAll}>Tümünü okundu yap</button></div>
+      <div className="notification-heading">
+        <div className="notification-heading-top"><div><strong>Bildirimler</strong><small>{unreadCount} okunmamış · {readCount} okunmuş</small></div></div>
+        <div className="notification-heading-actions">
+          <button type="button" disabled={!unreadCount} onClick={onReadAll}>Tümünü okundu yap</button>
+          <button type="button" className="delete-read" disabled={!readCount} onClick={onDeleteRead}>Okunanları sil ({readCount})</button>
+        </div>
+      </div>
       <div className="notification-list">
         {notifications.length?notifications.map(item=><button type="button" key={item.id}
           className={'notification-item '+(!item.readAt?'unread':'')} onClick={()=>onRead(item)}>
@@ -399,7 +404,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
-  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationOpen,setNotificationOpen]=useState(false);
+  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[readCount,setReadCount]=useState(0),[notificationOpen,setNotificationOpen]=useState(false);
   const load=useCallback(async()=>{
     try{
       const params=new URLSearchParams({active:activeOnly?'1':'0',q:query,page:String(page),limit:'50'});
@@ -418,6 +423,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       const result=await api('/notifications');
       setNotifications(result.notifications||[]);
       setUnreadCount(Number(result.unreadCount||0));
+      setReadCount(Number(result.readCount||0));
     }catch{}
   },[]);
   useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
@@ -455,6 +461,15 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       await loadNotifications();
     }catch(e){setFailure(e.message);}
   }
+  async function deleteReadNotifications(){
+    if(!readCount)return;
+    if(!confirm(`${readCount} okunmuş bildirim silinsin mi? Bu işlem geri alınamaz.`))return;
+    try{
+      const result=await api('/notifications/read','DELETE');
+      await loadNotifications();
+      setNotice(`${Number(result.deleted||0)} okunmuş bildirim silindi.`);
+    }catch(e){setFailure(e.message);}
+  }
   async function logout(){await api('/auth/logout','POST').catch(()=>{});onLogout();}
   const fmt=x=>Number(x||0).toLocaleString('tr-TR');
   const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',archive:'Arşiv',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
@@ -467,8 +482,8 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       <div className="account-text"><strong>{user.name}</strong><small>{user.role==='admin'?'Yönetici':'Güvenlik görevlisi'}</small></div>
       <button title="Çıkış yap" className="logout" onClick={logout}>↪</button></div>
   </aside><main className="main-area"><div className="topbar"><div className="topbar-left"><button type="button" className="mobile-menu-toggle" aria-label={mobileMenuOpen?'Menüyü kapat':'Menüyü aç'} aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(v=>!v)}>{mobileMenuOpen?'×':'☰'}</button><div className="breadcrumb"><Wordmark className="topbar-wordmark"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div></div>
-    <div className="topbar-actions"><NotificationCenter notifications={notifications} unreadCount={unreadCount}
-      open={notificationOpen} onToggle={()=>setNotificationOpen(v=>!v)} onRead={readNotification} onReadAll={readAllNotifications}/>
+    <div className="topbar-actions"><NotificationCenter notifications={notifications} unreadCount={unreadCount} readCount={readCount}
+      open={notificationOpen} onToggle={()=>setNotificationOpen(v=>!v)} onRead={readNotification} onReadAll={readAllNotifications} onDeleteRead={deleteReadNotifications}/>
       <ThemeToggle theme={theme} onToggle={toggleTheme}/><Pill tone="green">● Sistem paneli</Pill></div></div>
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
