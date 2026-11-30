@@ -94,4 +94,30 @@ export async function initDatabase() {
       console.log('Yönetici parola özeti güvenle yeniden oluşturuldu.');
     }
   }
+
+  // Optional one-time bootstrap for the tester account. The password is only
+  // stored as a bcrypt hash; an existing account is never overwritten.
+  const testerEmail = process.env.TESTER_EMAIL?.trim().toLowerCase();
+  const testerPassword = process.env.TESTER_PASSWORD;
+  if (testerEmail && testerPassword) {
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(testerEmail) ||
+        testerPassword.length < 12 || testerPassword.length > 128) {
+      throw new Error('TESTER_EMAIL veya TESTER_PASSWORD geçersiz.');
+    }
+    const [existingTester] = await db.execute(
+      'SELECT id,role FROM users WHERE email=? LIMIT 1', [testerEmail]);
+    if (!existingTester.length) {
+      const [created] = await db.execute(
+        'INSERT INTO users (name,email,password_hash,role) VALUES (?,?,?,?)',
+        ['Test Kullanıcısı', testerEmail, await bcrypt.hash(testerPassword, 12), 'admin']);
+      await db.execute(
+        'INSERT INTO audit_logs (target_user_id,action,details) VALUES (?,?,?)',
+        [created.insertId, 'staff_create', 'Test hesabı ilk kurulum sırasında oluşturuldu']);
+      console.log('Tester yönetici hesabı oluşturuldu.');
+    } else if (existingTester[0].role !== 'admin') {
+      throw new Error('TESTER_EMAIL mevcut bir güvenlik görevlisi hesabına ait; rolü otomatik değiştirilmedi.');
+    } else {
+      console.log('Tester yönetici hesabı zaten mevcut; hesap değiştirilmedi.');
+    }
+  }
 }
