@@ -438,6 +438,20 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     catch(e){setFailure(e.message);}finally{setBusy(false);}
   }
   useEffect(()=>{if(!mobileMenuOpen)return;const closeOnEscape=e=>{if(e.key==='Escape')setMobileMenuOpen(false);};window.addEventListener('keydown',closeOnEscape);return()=>window.removeEventListener('keydown',closeOnEscape);},[mobileMenuOpen]);
+  async function readNotification(notification){
+    try{
+      if(!notification.readAt)await api('/notifications/'+notification.id+'/read','PATCH');
+      await loadNotifications();
+      setNotificationOpen(false);
+      setTab('visits');
+    }catch(e){setFailure(e.message);}
+  }
+  async function readAllNotifications(){
+    try{
+      await api('/notifications/read-all','PATCH');
+      await loadNotifications();
+    }catch(e){setFailure(e.message);}
+  }
   async function logout(){await api('/auth/logout','POST').catch(()=>{});onLogout();}
   const fmt=x=>Number(x||0).toLocaleString('tr-TR');
   const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',archive:'Arşiv',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
