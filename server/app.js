@@ -151,6 +151,7 @@ async function createVisit(person,method,creator){
     [person.firstName,person.lastName,person.phone,method,receiptHash(receipt),creator]);
   await db.execute('INSERT INTO audit_logs (actor_id,visit_id,action,details) VALUES (?,?,?,?)',
     [creator,r.insertId,'entry',method==='qr'?'QR ile giriş kaydı oluşturuldu':'Manuel giriş kaydı oluşturuldu']);
+  await notifyVisit({visitId:r.insertId,...person,type:'entry',method});
   changed();
   return {id:r.insertId,receiptCode:receipt};
 }
