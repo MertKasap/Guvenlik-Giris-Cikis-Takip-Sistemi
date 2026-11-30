@@ -98,7 +98,15 @@ app.get('/api/notifications',auth,wrap(async(req,res)=>{
     'SELECT COUNT(*) AS unreadCount FROM notifications WHERE recipient_id=? AND read_at IS NULL',
     [req.user.id]
   );
-  res.json({notifications,unreadCount:Number(count.unreadCount||0)});
+  const [[readCount]]=await db.execute(
+    'SELECT COUNT(*) AS readCount FROM notifications WHERE recipient_id=? AND read_at IS NOT NULL',
+    [req.user.id]
+  );
+  res.json({
+    notifications,
+    unreadCount:Number(count.unreadCount||0),
+    readCount:Number(readCount.readCount||0)
+  });
 }));
 app.patch('/api/notifications/read-all',auth,wrap(async(req,res)=>{
   await db.execute('UPDATE notifications SET read_at=NOW() WHERE recipient_id=? AND read_at IS NULL',[req.user.id]);
