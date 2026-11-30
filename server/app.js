@@ -263,18 +263,19 @@ app.post('/api/visits/qr-exit',qrLimit,wrap(async(req,res)=>{
   if(code.length<16||code.length>80) throw error('Çıkış kodunu kontrol edin.');
   const placeholders=numbers.map(()=>'?').join(',');
   const [matches]=await db.execute(
-    `SELECT id FROM visits WHERE receipt_hash=? AND phone IN (${placeholders}) AND exit_at IS NULL LIMIT 1`,
+    `SELECT id,first_name AS firstName,last_name AS lastName,method FROM visits WHERE receipt_hash=? AND phone IN (${placeholders}) AND exit_at IS NULL LIMIT 1`,
     [receiptHash(code), ...numbers]
   );
   if(!matches.length) throw error(
     'Telefon ve çıkış kodu eşleşmedi veya kayıt daha önce kapatıldı. Girişte verilen kodu kontrol edin; kod kayıpsa güvenlik görevlisine başvurun.',
     409
   );
-  const visitId=matches[0].id;
+  const visit=matches[0],visitId=visit.id;
   const [r]=await db.execute('UPDATE visits SET exit_at=NOW() WHERE id=? AND exit_at IS NULL',[visitId]);
   if(!r.affectedRows) throw error('Bu ziyaret kaydı için çıkış zaten tamamlanmış.',409);
   await db.execute('INSERT INTO audit_logs (actor_id,visit_id,action,details) VALUES (NULL,?,?,?)',
     [visitId,'exit','Ziyaretçi QR ile çıkış yaptı']);
+  await notifyVisit({visitId,...visit,type:'exit',method:visit.method});
   changed();res.json({ok:true});
 }));
 app.get('/api/reports/summary',auth,wrap(async(req,res)=>{
