@@ -396,6 +396,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
+  const [notifications,setNotifications]=useState([]),[unreadCount,setUnreadCount]=useState(0),[notificationOpen,setNotificationOpen]=useState(false);
   const load=useCallback(async()=>{
     try{
       const params=new URLSearchParams({active:activeOnly?'1':'0',q:query,page:String(page),limit:'50'});
