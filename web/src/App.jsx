@@ -141,7 +141,9 @@ function Login({onSuccess,theme,toggleTheme}){
     <div className="brand"><Logo/><div><strong>GÜVENLİK</strong><small>Giriş / Çıkış Yönetimi</small></div></div>
     <div className="auth-message"><Pill tone="info">Yönetim Paneli</Pill><h1>Girişler kontrol altında.<br/><span>Kayıtlar tek ekranda.</span></h1>
     <p>QR ile hızlı kayıt, görevli tarafından manuel giriş ve gerçek zamanlı ziyaretçi takibi.</p></div>
-    <div className="auth-decor"><span>◈</span><span>◈</span><span>◈</span></div>
+    <div className="auth-campus-photo"><img
+      src="https://bugunkocaelicomtr.teimg.com/crop/1280x720/bugunkocaeli-com-tr/sites/2024/09/26/kostude-uluslararasi-is-birligi-ve-yapay-zeka-egitim-vizyonu-gucleniyor-1727349687.webp"
+      alt="I love KOSTÜ tabelası ve Kocaeli Sağlık ve Teknoloji Üniversitesi kampüsü"/></div>
   </div><div className="auth-right"><ThemeToggle theme={theme} onToggle={toggleTheme} className="auth-theme-toggle"/><div className="login-box">
     <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
