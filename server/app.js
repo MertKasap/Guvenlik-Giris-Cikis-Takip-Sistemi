@@ -89,6 +89,27 @@ app.post('/api/auth/logout',(req,res)=>{
   res.status(204).end();
 });
 app.get('/api/auth/me',auth,(req,res)=>res.json({user:req.user}));
+app.get('/api/notifications',auth,wrap(async(req,res)=>{
+  const [notifications]=await db.execute(
+    'SELECT id,visit_id AS visitId,type,title,message,read_at AS readAt,created_at AS createdAt FROM notifications WHERE recipient_id=? ORDER BY created_at DESC,id DESC LIMIT 30',
+    [req.user.id]
+  );
+  const [[count]]=await db.execute(
+    'SELECT COUNT(*) AS unreadCount FROM notifications WHERE recipient_id=? AND read_at IS NULL',
+    [req.user.id]
+  );
+  res.json({notifications,unreadCount:Number(count.unreadCount||0)});
+}));
+app.patch('/api/notifications/read-all',auth,wrap(async(req,res)=>{
+  await db.execute('UPDATE notifications SET read_at=NOW() WHERE recipient_id=? AND read_at IS NULL',[req.user.id]);
+  res.json({ok:true});
+}));
+app.patch('/api/notifications/:id/read',auth,wrap(async(req,res)=>{
+  const id=Number(req.params.id);
+  if(!Number.isSafeInteger(id)||id<1)throw error('Geçersiz bildirim numarası.');
+  await db.execute('UPDATE notifications SET read_at=COALESCE(read_at,NOW()) WHERE id=? AND recipient_id=?',[id,req.user.id]);
+  res.json({ok:true});
+}));
 app.post('/api/staff',auth,onlyAdmin,wrap(async(req,res)=>{
   const name=String(req.body?.name||'').trim(),email=String(req.body?.email||'').trim().toLowerCase(),password=String(req.body?.password||'');
   if(name.length<2||name.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||password.length>128) throw error('Ad, e-posta ve en az 12 karakter şifre gerekiyor.');
