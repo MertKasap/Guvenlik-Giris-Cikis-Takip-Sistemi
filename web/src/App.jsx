@@ -421,10 +421,13 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
     const events=new EventSource('/api/events');
-    events.addEventListener('changed',load);
+    const refresh=()=>{load();loadNotifications();};
+    events.addEventListener('changed',refresh);
     const interval=setInterval(load,60000);
-    return ()=>{events.close();clearInterval(interval);};
-  },[load]);
+    const notificationInterval=setInterval(loadNotifications,15000);
+    loadNotifications();
+    return ()=>{events.close();clearInterval(interval);clearInterval(notificationInterval);};
+  },[load,loadNotifications]);
   async function exitVisit(id){if(!confirm('Kayıt #'+id+' için çıkış işlemi tamamlansın mı?'))return;setBusy(true);
     try{await api('/visits/'+id+'/exit','PATCH');setNotice('Kayıt #'+id+' için çıkış tamamlandı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}}
