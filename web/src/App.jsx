@@ -367,6 +367,30 @@ function ArchiveRecords(){
         <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
   </section>;
 }
+function NotificationCenter({notifications,unreadCount,open,onToggle,onRead,onReadAll}){
+  const formatTime=value=>value?new Date(String(value).replace(' ','T')).toLocaleString('tr-TR',{
+    day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
+  }):'';
+  return <div className="notification-center">
+    <button type="button" className="notification-trigger" onClick={onToggle}
+      aria-label="Bildirimleri aç" aria-expanded={open} title="Bildirimler">
+      <span aria-hidden="true">🔔</span>
+      {unreadCount>0&&<span className="notification-count">{unreadCount>99?'99+':unreadCount}</span>}
+    </button>
+    {open&&<div className="notification-dropdown" role="dialog" aria-label="Bildirimler">
+      <div className="notification-heading"><div><strong>Bildirimler</strong><small>{unreadCount} okunmamış</small></div>
+        <button type="button" disabled={!unreadCount} onClick={onReadAll}>Tümünü okundu yap</button></div>
+      <div className="notification-list">
+        {notifications.length?notifications.map(item=><button type="button" key={item.id}
+          className={'notification-item '+(!item.readAt?'unread':'')} onClick={()=>onRead(item)}>
+          <span className={'notification-dot '+item.type}/>
+          <span className="notification-copy"><strong>{item.title}</strong><small>{item.message}</small><time>{formatTime(item.createdAt)}</time></span>
+          {!item.readAt&&<span className="notification-unread-mark" aria-label="Okunmadı"/>}
+        </button>):<div className="notification-empty">Henüz bildirim bulunmuyor.</div>}
+      </div>
+    </div>}
+  </div>;
+}
 function Dashboard({user,onLogout,theme,toggleTheme}){
   const [tab,setTab]=useState('overview'),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
