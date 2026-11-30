@@ -464,7 +464,9 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       <div className="account-text"><strong>{user.name}</strong><small>{user.role==='admin'?'Yönetici':'Güvenlik görevlisi'}</small></div>
       <button title="Çıkış yap" className="logout" onClick={logout}>↪</button></div>
   </aside><main className="main-area"><div className="topbar"><div className="topbar-left"><button type="button" className="mobile-menu-toggle" aria-label={mobileMenuOpen?'Menüyü kapat':'Menüyü aç'} aria-expanded={mobileMenuOpen} onClick={()=>setMobileMenuOpen(v=>!v)}>{mobileMenuOpen?'×':'☰'}</button><div className="breadcrumb"><Wordmark className="topbar-wordmark"/> <span>Yönetim Paneli</span><span>/</span> {labels[tab]}</div></div>
-    <div className="topbar-actions"><ThemeToggle theme={theme} onToggle={toggleTheme}/><Pill tone="green">● Sistem paneli</Pill></div></div>
+    <div className="topbar-actions"><NotificationCenter notifications={notifications} unreadCount={unreadCount}
+      open={notificationOpen} onToggle={()=>setNotificationOpen(v=>!v)} onRead={readNotification} onReadAll={readAllNotifications}/>
+      <ThemeToggle theme={theme} onToggle={toggleTheme}/><Pill tone="green">● Sistem paneli</Pill></div></div>
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
       <Alert message={notice} kind="success"/><Alert message={failure}/>
