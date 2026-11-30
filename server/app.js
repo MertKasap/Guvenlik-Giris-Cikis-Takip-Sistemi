@@ -56,6 +56,20 @@ const loginLimit=rateLimit({windowMs:15*60000,limit:15,standardHeaders:'draft-7'
 const qrLimit=rateLimit({windowMs:15*60000,limit:30,standardHeaders:'draft-7',legacyHeaders:false});
 const clients=new Set();
 function changed(){for(const res of clients)res.write('event: changed\ndata: {}\n\n');}
+async function notifyVisit({visitId,firstName,lastName,type,method}){
+  const [recipients]=await db.execute('SELECT id FROM users');
+  if(!recipients.length)return;
+  const title=type==='entry'?'Yeni ziyaretçi girişi':'Ziyaretçi çıkışı tamamlandı';
+  const action=type==='entry'?'giriş yaptı':'çıkış yaptı';
+  const methodLabel=method==='qr'?'QR':'Manuel';
+  const message=`${firstName} ${lastName} ${action} · ${methodLabel}`;
+  const placeholders=recipients.map(()=>'(?,?,?,?,?)').join(',');
+  const values=recipients.flatMap(user=>[user.id,visitId,type,title,message]);
+  await db.execute(
+    `INSERT INTO notifications (recipient_id,visit_id,type,title,message) VALUES ${placeholders}`,
+    values
+  );
+}
 app.get('/api/health',(req,res)=>res.json({ok:true}));
 app.post('/api/auth/login',loginLimit,wrap(async(req,res)=>{
   const email=String(req.body?.email||'').trim().toLowerCase();
