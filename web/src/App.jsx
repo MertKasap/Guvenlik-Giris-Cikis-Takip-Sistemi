@@ -410,6 +410,13 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       setVisits(a.visits);setTotal(a.total);setSummary(b);setFailure('');
     }catch(e){setFailure(e.message);}
   },[query,activeOnly,page,dateFrom,dateTo,method]);
+  const loadNotifications=useCallback(async()=>{
+    try{
+      const result=await api('/notifications');
+      setNotifications(result.notifications||[]);
+      setUnreadCount(Number(result.unreadCount||0));
+    }catch{}
+  },[]);
   useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
