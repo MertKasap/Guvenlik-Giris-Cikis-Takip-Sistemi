@@ -244,10 +244,16 @@ app.patch('/api/visits/:id/restore',auth,onlyAdmin,wrap(async(req,res)=>{
 app.patch('/api/visits/:id/exit',auth,wrap(async(req,res)=>{
   const id=Number(req.params.id);
   if(!Number.isSafeInteger(id)||id<1) throw error('Geçersiz kayıt numarası.');
+  const [matches]=await db.execute(
+    'SELECT first_name AS firstName,last_name AS lastName,method FROM visits WHERE id=? AND exit_at IS NULL LIMIT 1',[id]
+  );
+  if(!matches.length)throw error('Kayıt yok veya çıkış zaten tamamlanmış.',409);
   const [r]=await db.execute('UPDATE visits SET exit_at=NOW() WHERE id=? AND exit_at IS NULL',[id]);
   if(!r.affectedRows) throw error('Kayıt yok veya çıkış zaten tamamlanmış.',409);
+  const visit=matches[0];
   await db.execute('INSERT INTO audit_logs (actor_id,visit_id,action,details) VALUES (?,?,?,?)',
     [req.user.id,id,'exit','Güvenlik görevlisi tarafından çıkış verildi']);
+  await notifyVisit({visitId:id,...visit,type:'exit',method:visit.method});
   changed();res.json({ok:true});
 }));
 app.post('/api/visits/qr-exit',qrLimit,wrap(async(req,res)=>{
