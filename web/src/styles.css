@@ -355,7 +355,7 @@ html[data-theme="dark"] .notification-empty{color:#9aabc2}
 .auth-layout{grid-template-columns:minmax(0,1.04fr) minmax(0,.96fr)}
 .auth-left{isolation:isolate;padding:44px clamp(34px,6vw,92px);background:#062638}
 .auth-campus-photo{position:absolute;inset:0;height:auto;overflow:hidden;z-index:0}
-.auth-campus-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 58%;filter:saturate(1.08) contrast(1.05);transform:scale(1.015)}
+.auth-campus-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:22% 56%;filter:saturate(1.06) contrast(1.035);transform:scale(1.015)}
 .auth-campus-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,32,49,.57) 0%,rgba(3,32,49,.20) 38%,rgba(3,32,49,.78) 100%),linear-gradient(90deg,rgba(3,32,49,.26),rgba(3,32,49,.02))}
 .auth-left>.brand{position:relative;z-index:2;align-self:flex-start}
 .auth-left>.brand strong{font-size:18px;letter-spacing:.8px;text-shadow:0 2px 12px #001b2c80}
