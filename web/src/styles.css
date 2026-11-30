@@ -305,3 +305,48 @@ html[data-theme="dark"] .theme-toggle{box-shadow:none}
 @media(prefers-reduced-motion:reduce){
   .sidebar,.theme-toggle{transition:none}
 }
+
+/* KOSTÜ campus image on login and live notification dropdown */
+.auth-campus-photo{position:absolute;left:0;right:0;bottom:0;height:48%;overflow:hidden;z-index:0}
+.auth-campus-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 58%}
+.auth-campus-photo:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#093a56 0%,rgba(9,58,86,.22) 20%,rgba(6,38,56,.02) 68%,rgba(6,38,56,.16) 100%)}
+.auth-left>.brand,.auth-left>.auth-message{position:relative;z-index:1}
+.notification-center{position:relative;flex:0 0 auto}
+.notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border:1px solid #dce4ee;border-radius:10px;background:#fff;color:#31445f;font-size:19px;line-height:1}
+.notification-trigger:hover{background:#f4f7fb}
+.notification-count{position:absolute;top:-6px;right:-6px;min-width:19px;height:19px;padding:0 5px;display:grid;place-items:center;border:2px solid #fff;border-radius:999px;background:#dc3e45;color:#fff;font-size:10px;font-weight:800}
+.notification-dropdown{position:absolute;top:calc(100% + 12px);right:0;z-index:110;width:min(390px,calc(100vw - 24px));background:#fff;border:1px solid #dfe6ef;border-radius:14px;box-shadow:0 18px 50px #0d1e3530;color:#26364b;overflow:hidden}
+.notification-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;border-bottom:1px solid #edf1f5}
+.notification-heading strong,.notification-heading small{display:block}
+.notification-heading strong{font-size:14px}
+.notification-heading small{font-size:11px;color:#8290a2;margin-top:3px}
+.notification-heading button{border:0;background:transparent;color:#16804b;font-size:11px;font-weight:750;white-space:nowrap;padding:6px}
+.notification-heading button:disabled{opacity:.45;cursor:not-allowed}
+.notification-list{max-height:390px;overflow:auto}
+.notification-item{width:100%;display:flex;align-items:flex-start;gap:11px;text-align:left;padding:13px 15px;border:0;border-bottom:1px solid #edf1f5;background:#fff;color:inherit}
+.notification-item:hover{background:#f7fafc}
+.notification-item.unread{background:#f0f8f3}
+.notification-dot{width:9px;height:9px;flex:0 0 9px;margin-top:5px;border-radius:50%;background:#189b4a}
+.notification-dot.exit{background:#0b6684}
+.notification-copy{display:grid;gap:4px;min-width:0;flex:1}
+.notification-copy strong{font-size:12px}
+.notification-copy small{font-size:12px;color:#64748b;overflow-wrap:anywhere}
+.notification-copy time{font-size:10px;color:#8a98a9}
+.notification-unread-mark{width:7px;height:7px;flex:0 0 7px;margin-top:6px;border-radius:50%;background:#189b4a}
+.notification-empty{padding:26px 15px;text-align:center;color:#8794a6;font-size:12px}
+html[data-theme="dark"] .notification-trigger{background:#1a2a41;border-color:#354963;color:#e0e9f6}
+html[data-theme="dark"] .notification-trigger:hover{background:#243751}
+html[data-theme="dark"] .notification-count{border-color:#111e31}
+html[data-theme="dark"] .notification-dropdown{background:#121f33;border-color:#2a3b55;color:#e5edf8}
+html[data-theme="dark"] .notification-heading,html[data-theme="dark"] .notification-item{border-color:#293b54}
+html[data-theme="dark"] .notification-heading small,html[data-theme="dark"] .notification-copy small,html[data-theme="dark"] .notification-copy time{color:#9aabc2}
+html[data-theme="dark"] .notification-heading button{color:#8de0b5}
+html[data-theme="dark"] .notification-item{background:#121f33;color:#e5edf8}
+html[data-theme="dark"] .notification-item:hover{background:#1a2a41}
+html[data-theme="dark"] .notification-item.unread{background:#17352e}
+html[data-theme="dark"] .notification-empty{color:#9aabc2}
+@media(max-width:760px){
+  .notification-trigger{width:40px;height:40px}
+  .notification-dropdown{position:fixed;top:68px;right:12px;width:min(390px,calc(100vw - 24px))}
+  .auth-campus-photo{height:48%}
+}
