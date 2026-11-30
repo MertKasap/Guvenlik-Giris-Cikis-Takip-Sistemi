@@ -142,8 +142,7 @@ function Login({onSuccess,theme,toggleTheme}){
     <div className="auth-message"><Pill tone="info">Yönetim Paneli</Pill><h1>Girişler kontrol altında.<br/><span>Kayıtlar tek ekranda.</span></h1>
     <p>QR ile hızlı kayıt, görevli tarafından manuel giriş ve gerçek zamanlı ziyaretçi takibi.</p></div>
     <div className="auth-campus-photo"><img
-      src="https://static.daktilo.com/sites/296/uploads/2021/09/27/whatsapp-image-2021-09-27-at-112243-1632731067.jpeg"
-      onError={e=>{e.currentTarget.onerror=null;e.currentTarget.src='https://bugunkocaelicomtr.teimg.com/crop/1280x720/bugunkocaeli-com-tr/sites/2024/09/26/kostude-uluslararasi-is-birligi-ve-yapay-zeka-egitim-vizyonu-gucleniyor-1727349687.webp';}}
+      src="/assets/kostu-login-background.webp"
       loading="eager" decoding="async" fetchPriority="high"
       alt="I love KOSTÜ tabelası ve Kocaeli Sağlık ve Teknoloji Üniversitesi kampüsü"/></div>
   </div><div className="auth-right"><ThemeToggle theme={theme} onToggle={toggleTheme} className="auth-theme-toggle"/><div className="login-box">
