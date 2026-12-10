@@ -7,6 +7,9 @@ export const db = mysql.createPool({
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || '',
   database: process.env.DB_NAME || 'security_entry_exit',
+  // Railway private MySQL uses caching_sha2_password; allow the RSA public-key
+  // exchange required by MySQL 8 when the internal connection is not using TLS.
+  allowPublicKeyRetrieval: true,
   waitForConnections: true, connectionLimit: 10, dateStrings: true
 });
 const schema = [
