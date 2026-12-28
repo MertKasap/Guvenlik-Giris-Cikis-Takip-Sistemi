@@ -433,3 +433,14 @@ html[data-theme="dark"] .confirm-dialog p{color:#b5c3d6}
 .staff-inactive{opacity:.68}
 .staff-reset select{min-width:0}
 @media(max-width:760px){.staff-reset select,.staff-reset>button{width:100%}}
+
+
+/* Login password visibility control */
+.login-password-label{display:block}
+.login-password-control{position:relative;margin-top:8px}
+.login-password-control input{padding-right:82px}
+.login-password-control .password-visibility{position:absolute;top:50%;right:9px;transform:translateY(-50%);min-width:62px;min-height:34px;padding:6px 9px;border:1px solid #dce5ef;border-radius:8px;background:#f6f8fb;color:#36506d;font-size:12px;font-weight:750}
+.login-password-control .password-visibility:hover{background:#eaf0f8;border-color:#c7d5e5}
+.login-password-control .password-visibility:focus-visible{outline:3px solid #3477e550;outline-offset:2px}
+html[data-theme="dark"] .login-password-control .password-visibility{background:#1b2b42;border-color:#3b506b;color:#dce9f8}
+html[data-theme="dark"] .login-password-control .password-visibility:hover{background:#263b57}

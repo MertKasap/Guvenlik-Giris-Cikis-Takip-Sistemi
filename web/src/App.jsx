@@ -166,7 +166,7 @@ function PublicForm({theme,toggleTheme}){
     </form></>}</div><div className="public-footer">QR kodlar kısa süreli geçerlidir. Süresi dolarsa güvenlik görevlisinden yeni kod isteyin.</div></div>;
 }
 function Login({onSuccess,theme,toggleTheme}){
-  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[showPassword,setShowPassword]=useState(false);
   async function submit(e){e.preventDefault();setError('');setBusy(true);try{
     const r=await api('/auth/login','POST',{email,password});onSuccess(r.user);
   }catch(e){setError(e.message);}finally{setBusy(false);}}
@@ -182,7 +182,7 @@ function Login({onSuccess,theme,toggleTheme}){
     <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
     <form onSubmit={submit}><label>E-posta<input required type="email" autoComplete="username" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Şifre<input required type="password" autoComplete="current-password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+      <label className="login-password-label">Şifre<div className="login-password-control"><input required type={showPassword?'text':'password'} autoComplete="current-password" placeholder="Şifrenizi girin" value={password} onChange={e=>setPassword(e.target.value)}/><button className="password-visibility" type="button" aria-label={showPassword?'Şifreyi gizle':'Şifreyi göster'} aria-pressed={showPassword} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'Gizle':'Göster'}</button></div></label>
       <Alert message={error}/><button className="primary full" disabled={busy}>{busy?'Giriş yapılıyor…':'Panele giriş yap'} <span>→</span></button></form>
     <p className="tiny muted centered">Personel hesapları yönetici tarafından oluşturulur.</p></div></div></div>;
 }
