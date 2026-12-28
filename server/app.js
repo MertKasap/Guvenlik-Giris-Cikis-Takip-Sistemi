@@ -9,7 +9,7 @@ import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
-import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition } from './core.js';
+import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange } from './core.js';
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -320,18 +320,7 @@ app.get('/api/reports/summary',auth,wrap(async(req,res)=>{
     FROM visits`);
   res.json(rows[0]);
 }));
-function readDateRange(query,required=false){
-  const from=String(query.from||'').trim(),to=String(query.to||'').trim();
-  const valid=value=>{
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const date=new Date(value+'T00:00:00.000Z');
-    return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
-  };
-  if((from&&!valid(from))||(to&&!valid(to))) throw error('Tarih YYYY-AA-GG biçiminde olmalıdır.');
-  if(from&&to&&from>to) throw error('Başlangıç tarihi bitiş tarihinden sonra olamaz.');
-  if(required&&(!from||!to)) throw error('Başlangıç ve bitiş tarihlerini seçin.');
-  return {from,to};
-}
+function readDateRange(query,required=false){return validateDateRange(query,required);}
 function sendCsv(res,filename,headers,rows){
   const content=[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
   res.setHeader('Content-Type','text/csv; charset=utf-8');
