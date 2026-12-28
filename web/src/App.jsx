@@ -48,6 +48,18 @@ function PersonFields({value,setValue,exitOnly=false}){
   </div>;
 }
 function Alert({message,kind='error'}){return message?<div className={'alert '+kind}>{message}</div>:null;}
+function useConfirmDialog(){
+  const [message,setMessage]=useState('');
+  const resolver=useRef(null);
+  const ask=useCallback(text=>new Promise(resolve=>{resolver.current=resolve;setMessage(text);}),[]);
+  const close=useCallback(value=>{resolver.current?.(value);resolver.current=null;setMessage('');},[]);
+  const dialog=message?<div className="confirm-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)close(false);}}>
+    <section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h3 id="confirm-title">İşlemi onaylayın</h3><p id="confirm-message">{message}</p>
+      <div><button type="button" className="secondary" onClick={()=>close(false)}>Vazgeç</button><button type="button" className="primary" onClick={()=>close(true)}>Onayla</button></div>
+    </section></div>:null;
+  return {ask,dialog};
+}
 function PublicForm({theme,toggleTheme}){
   const params=new URLSearchParams(window.location.search);
   const mode=params.get('mode'),token=params.get('token');
@@ -191,6 +203,7 @@ function ManualEntry({afterAdd}){
 }
 function DateCell({value}){if(!value)return <span className="muted">—</span>;const raw=String(value);const [date,time='']=raw.split(' ');const [y,m,d]=date.split('-');return <time dateTime={raw.replace(' ','T')}>{`${d}.${m}.${y}`} {time.slice(0,5)}</time>;}
 function StaffForm(){
+  const {ask,dialog}=useConfirmDialog();
   const [form,setForm]=useState({name:'',email:'',password:'',role:'guard'}),[message,setMessage]=useState(''),[error,setError]=useState('');
   const [staff,setStaff]=useState([]),[resetPasswords,setResetPasswords]=useState({}),[resetMessages,setResetMessages]=useState({}),[busyId,setBusyId]=useState(null);
   const loadStaff=useCallback(async()=>{try{const r=await api('/staff');setStaff(r.staff||[]);}catch(e){setError(e.message);}},[]);
@@ -205,14 +218,14 @@ function StaffForm(){
   async function resetPassword(person){
     const password=resetPasswords[person.id]||'';
     if(password.length<12){setResetMessages(v=>({...v,[person.id]:'Şifre en az 12 karakter olmalıdır.'}));return;}
-    if(!window.confirm(person.name+' adlı görevlinin şifresi sıfırlansın mı?'))return;
+    if(!await ask(person.name+' adlı görevlinin şifresi sıfırlansın mı?'))return;
     setBusyId(person.id);setResetMessages(v=>({...v,[person.id]:''}));
     try{await api('/staff/'+person.id+'/password','PATCH',{password});setResetPasswords(v=>({...v,[person.id]:''}));
       setResetMessages(v=>({...v,[person.id]:'Şifre güncellendi. Görevlinin açık oturumları kapatıldı.'}));}
     catch(e){setResetMessages(v=>({...v,[person.id]:e.message}));}
     finally{setBusyId(null);}
   }
-  return <div className="staff-manager">
+  return <>{dialog}<div className="staff-manager">
     <section className="section-card"><div className="section-heading"><div><h3>Personel hesabı oluştur</h3><p className="muted">Yeni güvenlik görevlisi hesabı ekleyin.</p></div></div>
       <form noValidate onSubmit={submit} className="staff-form"><label>Ad Soyad<input required maxLength="120" autoComplete="name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
         <label>E-posta<input required type="email" maxLength="191" autoComplete="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
@@ -232,7 +245,7 @@ function StaffForm(){
         </div>
       </div>):<p className="empty-state">Henüz güvenlik görevlisi hesabı oluşturulmamış.</p>}
     </section>
-  </div>;
+  </div></>;
 }
 function localDate(offset=0){
   const date=new Date();date.setDate(date.getDate()+offset);
@@ -325,6 +338,7 @@ function AuditLogs(){
   </section>;
 }
 function ArchiveRecords(){
+  const {ask,dialog}=useConfirmDialog();
   const [q,setQ]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),
     [page,setPage]=useState(1),[data,setData]=useState({visits:[],total:0}),
     [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
@@ -341,7 +355,7 @@ function ArchiveRecords(){
   useEffect(()=>{setPage(1);},[q,from,to]);
   useEffect(()=>{load();},[load]);
   async function restoreVisit(visit){
-    if(!confirm('Ziyaretçi kaydı #'+visit.id+' normal ziyaretçi geçmişine geri yüklensin mi?'))return;
+    if(!await ask('Ziyaretçi kaydı #'+visit.id+' normal ziyaretçi geçmişine geri yüklensin mi?'))return;
     setBusy(true);setError('');setNotice('');
     try{
       await api('/visits/'+visit.id+'/restore','PATCH');
@@ -351,7 +365,7 @@ function ArchiveRecords(){
     finally{setBusy(false);}
   }
   const pageCount=Math.max(1,Math.ceil(data.total/50));
-  return <section className="section-card archive-card">
+  return <>{dialog}<section className="section-card archive-card">
     <div className="section-heading"><div><h3>Arşivlenen ziyaretçiler</h3>
       <p className="muted">Arşivlenen kayıtlar burada korunur. Geri yüklenen kayıtlar normal ziyaretçi geçmişinde yeniden görünür.</p></div>
       <button className="secondary" type="button" disabled={busy} onClick={load}>↻ Yenile</button></div>
@@ -374,7 +388,7 @@ function ArchiveRecords(){
     <div className="pagination"><span>{data.total} kayıt · Sayfa {page}/{pageCount}</span>
       <div><button className="secondary" disabled={page<=1||busy} onClick={()=>setPage(v=>v-1)}>Önceki</button>
         <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
-  </section>;
+  </section></>;
 }
 function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,onRead,onReadAll,onDeleteRead}){
   const formatTime=value=>{if(!value)return '';const raw=String(value);const [date,time='']=raw.split(' ');const [y,m,d]=date.split('-');return `${d}.${m} ${time.slice(0,5)}`;};
@@ -404,6 +418,7 @@ function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,o
   </div>;
 }
 function Dashboard({user,onLogout,theme,toggleTheme}){
+  const {ask,dialog}=useConfirmDialog();
   const allowedTabs=['overview','visits','entry','qr','reports',...(user.role==='admin'?['archive','audit','staff']:[])];
   const tabFromPath=()=>{const value=window.location.pathname.split('/').filter(Boolean)[0]||'overview';return allowedTabs.includes(value)?value:'overview';};
   const [tab,setTab]=useState(tabFromPath),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
@@ -445,11 +460,11 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     loadNotifications();
     return ()=>{events.close();clearInterval(interval);clearInterval(notificationInterval);};
   },[load,loadNotifications]);
-  async function exitVisit(id){if(!confirm('Kayıt #'+id+' için çıkış işlemi tamamlansın mı?'))return;setBusy(true);
+  async function exitVisit(id){if(!await ask('Kayıt #'+id+' için çıkış işlemi tamamlansın mı?'))return;setBusy(true);
     try{await api('/visits/'+id+'/exit','PATCH');setNotice('Kayıt #'+id+' için çıkış tamamlandı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}}
   async function archiveVisit(id){
-    if(!confirm('Çıkışı tamamlanmış #'+id+' numaralı kayıt arşive taşınsın mı? Kayıt silinmeyecek ve gerektiğinde geri yüklenebilecek.'))return;
+    if(!await ask('Çıkışı tamamlanmış #'+id+' numaralı kayıt arşive taşınsın mı? Kayıt silinmeyecek ve gerektiğinde geri yüklenebilecek.'))return;
     setBusy(true);setFailure('');setNotice('');
     try{await api('/visits/'+id+'/archive','PATCH');setNotice('Kayıt #'+id+' arşive taşındı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}
@@ -471,7 +486,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
   }
   async function deleteReadNotifications(){
     if(!readCount)return;
-    if(!confirm(`${readCount} okunmuş bildirim silinsin mi? Bu işlem geri alınamaz.`))return;
+    if(!await ask(`${readCount} okunmuş bildirim silinsin mi? Bu işlem geri alınamaz.`))return;
     try{
       const result=await api('/notifications/read','DELETE');
       await loadNotifications();
@@ -481,7 +496,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
   async function logout(){await api('/auth/logout','POST').catch(()=>{});onLogout();}
   const fmt=x=>Number(x||0).toLocaleString('tr-TR');
   const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',archive:'Arşiv',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
-  return <div className="app-layout">{mobileMenuOpen&&<button type="button" className="mobile-menu-backdrop" aria-label="Menüyü kapat" onClick={()=>setMobileMenuOpen(false)}/>}<aside className={'sidebar '+(mobileMenuOpen?'mobile-open':'')}>
+  return <>{dialog}<div className="app-layout">{mobileMenuOpen&&<button type="button" className="mobile-menu-backdrop" aria-label="Menüyü kapat" onClick={()=>setMobileMenuOpen(false)}/>}<aside className={'sidebar '+(mobileMenuOpen?'mobile-open':'')}>
     <div className="brand"><Logo/><div><strong>GÜVENLİK</strong><small>Giriş / Çıkış Yönetimi</small></div></div>
     <div className="menu-label">YÖNETİM</div>
     {[['overview','▦','Genel bakış'],['visits','☷','Ziyaret kayıtları'],...(user.role==='admin'?[['archive','▤','Arşiv']]:[]),['entry','✎','Manuel kayıt'],['qr','▦','QR kod noktası'],['reports','▥','Raporlar'],...(user.role==='admin'?[['audit','◷','İşlem geçmişi'],['staff','♙','Personel yönetimi']]:[])].map(([key,ico,title])=>
@@ -525,7 +540,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       {tab==='audit'&&user.role==='admin'&&<AuditLogs/>}
       {tab==='staff'&&user.role==='admin'&&<StaffForm/>}
       <footer className="app-footer">Güvenlik Giriş-Çıkış Takip Sistemi · Ders projesi prototipi · Veriler erişim yetkileriyle korunmalıdır.</footer>
-    </div></main></div>;
+    </div></main></div></>;
 }
 export default function App(){
   const params=new URLSearchParams(window.location.search);
