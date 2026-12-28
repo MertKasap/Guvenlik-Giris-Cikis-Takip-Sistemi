@@ -9,7 +9,7 @@ import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
-import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange } from './core.js';
+import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange, hasAdminAccess, canChangeStaffAccess } from './core.js';
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
@@ -45,7 +45,7 @@ function auth(req,res,next){
     }).catch(next);
 }
 function onlyAdmin(req,res,next){
-  if(req.user.role!=='admin') return next(error('Yönetici yetkisi gerekiyor.',403));
+  if(!hasAdminAccess(req.user)) return next(error('Yönetici yetkisi gerekiyor.',403));
   next();
 }
 const base=(process.env.PUBLIC_BASE_URL||'').replace(/\/$/,'');
@@ -154,7 +154,8 @@ app.patch('/api/staff/:id',auth,onlyAdmin,wrap(async(req,res)=>{
   if(!staff.length)throw error('Personel bulunamadı.',404);
   if(staff[0].role==='admin'&&Number(staff[0].active)&&(!active||role!=='admin')){
     const [[admins]]=await db.execute("SELECT COUNT(*) AS total FROM users WHERE role='admin' AND active=1");
-    if(Number(admins.total)<=1)throw error('Sistemde en az bir aktif yönetici hesabı kalmalıdır.',409);
+    if(!canChangeStaffAccess({targetRole:staff[0].role,targetActive:staff[0].active,nextRole:role,nextActive:active,activeAdminCount:admins.total}))
+      throw error('Sistemde en az bir aktif yönetici hesabı kalmalıdır.',409);
   }
   await db.execute('UPDATE users SET role=?,active=?,session_version=session_version+1 WHERE id=?',[role,active?1:0,id]);
   await db.execute('INSERT INTO audit_logs (actor_id,target_user_id,action,details) VALUES (?,?,?,?)',[req.user.id,id,'staff_update',staff[0].name+' adlı personelin rolü/durumu güncellendi: '+role+', '+(active?'aktif':'pasif')]);
