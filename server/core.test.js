@@ -58,3 +58,43 @@ test('Arşivlenmiş kayıt geri yüklenebilir; arşivde olmayan kayıt geri yük
   assert.throws(()=>validateArchiveTransition({exit_at:'2026-11-29 10:30:00',archived_at:null},'restore'),e=>e.status===409);
   assert.throws(()=>validateArchiveTransition(null,'restore'),e=>e.status===404);
 });
+
+test('Telefon alanındaki harfler reddedilir',()=>{
+  assert.throws(()=>normalizePhone('0532ABC1234567'),e=>e.status===400);
+  assert.throws(()=>cleanPerson({firstName:'Ali',lastName:'Kaya',phone:'0532xyz1234567'}),e=>e.status===400);
+});
+test('Telefon numarası boşluk ve ayraçlarla normalize edilir',()=>{
+  assert.equal(normalizePhone('(0532) 123-45-67'),'+905321234567');
+});
+test('Yalnızca boşluk içeren ad ve soyad reddedilir',()=>{
+  assert.throws(()=>cleanPerson({firstName:'   ',lastName:'Kaya',phone:'05321234567'}),e=>e.status===400);
+  assert.throws(()=>cleanPerson({firstName:'Ali',lastName:'   ',phone:'05321234567'}),e=>e.status===400);
+});
+test('Ad ve soyad başındaki/sonundaki boşluklar temizlenir',()=>{
+  assert.deepEqual(cleanPerson({firstName:'  Ayşe   Nur ',lastName:' Yılmaz  ',phone:'05321234567'}),
+    {firstName:'Ayşe Nur',lastName:'Yılmaz',phone:'+905321234567'});
+});
+test('60 karakteri aşan ad veya soyad reddedilir',()=>{
+  assert.throws(()=>cleanPerson({firstName:'A'.repeat(61),lastName:'Kaya',phone:'05321234567'}),e=>e.status===400);
+});
+test('QR token boş, bozuk veya farklı amaçlıysa geçersizdir',()=>{
+  assert.equal(validateQrToken('', 'entry'),false);
+  assert.equal(validateQrToken('not-a-token','entry'),false);
+  assert.equal(validateQrToken(issueQrToken('exit'),'entry'),false);
+});
+test('QR token zaman sınırında geçersiz olur',()=>{
+  const now=Date.UTC(2026,10,8,12);
+  const token=issueQrToken('entry',now);
+  assert.equal(validateQrToken(token,'entry',now+60000),false);
+});
+test('Çıkış kodu boşlukları kırpılır',()=>{
+  const code='ABCD-1234-EF56-7890';
+  assert.equal(receiptHash(' '+code+' '),receiptHash(code));
+});
+test('CSV tehlikeli baştaki boşluk ve formül karakterlerini kaçırır',()=>{
+  assert.equal(csvCell(' =1+1'),'"\' =1+1"');
+  assert.equal(csvCell('+CMD'),'"\'+CMD"');
+});
+test('Arşiv işlemi bilinmeyen eylemi reddeder',()=>{
+  assert.throws(()=>validateArchiveTransition({exit_at:'2026-11-29 10:30:00',archived_at:null},'delete'),e=>e.status===400);
+});
