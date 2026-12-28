@@ -17,7 +17,7 @@ app.use(helmet({
   contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],fontSrc:["'self'",'data:'],imgSrc:["'self'",'data:'],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"]}},
   permissionsPolicy:{features:{camera:[],microphone:[],geolocation:[],payment:[]}}
 }));
-app.use((req,res,next)=>{res.removeHeader('Server');next();});
+app.use((req,res,next)=>{res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');res.removeHeader('Server');res.removeHeader('X-Powered-By');next();});
 app.use(express.json({limit:'15kb'}));
 app.use(cookieParser());
 function error(msg,status=400){return Object.assign(new Error(msg),{status});}
@@ -150,8 +150,12 @@ app.patch('/api/staff/:id',auth,onlyAdmin,wrap(async(req,res)=>{
   if(!Number.isSafeInteger(id)||id<1)throw error('Geçersiz personel numarası.');
   if(id===Number(req.user.id))throw error('Kendi yönetici hesabınızın rolünü veya durumunu buradan değiştiremezsiniz.',409);
   if(!['admin','guard'].includes(role)||typeof active!=='boolean')throw error('Geçerli bir rol ve aktiflik durumu seçin.');
-  const [staff]=await db.execute('SELECT id,name FROM users WHERE id=?',[id]);
+  const [staff]=await db.execute('SELECT id,name,role,active FROM users WHERE id=?',[id]);
   if(!staff.length)throw error('Personel bulunamadı.',404);
+  if(staff[0].role==='admin'&&Number(staff[0].active)&&(!active||role!=='admin')){
+    const [[admins]]=await db.execute("SELECT COUNT(*) AS total FROM users WHERE role='admin' AND active=1");
+    if(Number(admins.total)<=1)throw error('Sistemde en az bir aktif yönetici hesabı kalmalıdır.',409);
+  }
   await db.execute('UPDATE users SET role=?,active=?,session_version=session_version+1 WHERE id=?',[role,active?1:0,id]);
   await db.execute('INSERT INTO audit_logs (actor_id,target_user_id,action,details) VALUES (?,?,?,?)',[req.user.id,id,'staff_update',staff[0].name+' adlı personelin rolü/durumu güncellendi: '+role+', '+(active?'aktif':'pasif')]);
   res.json({ok:true});
