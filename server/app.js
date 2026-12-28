@@ -37,9 +37,9 @@ function userFromCookie(req){
 function auth(req,res,next){
   req.user=userFromCookie(req);
   if(!req.user) return next(error('Oturum açmalısınız.',401));
-  db.execute('SELECT session_version FROM users WHERE id=?',[req.user.id])
+  db.execute('SELECT session_version,active FROM users WHERE id=?',[req.user.id])
     .then(([rows])=>{
-      if(!rows.length || Number(rows[0].session_version||0)!==Number(req.user.sessionVersion||0))
+      if(!rows.length || !Number(rows[0].active??1) || Number(rows[0].session_version||0)!==Number(req.user.sessionVersion||0))
         return next(error('Oturumunuz yenilendi. Lütfen tekrar giriş yapın.',401));
       next();
     }).catch(next);
@@ -78,9 +78,9 @@ app.get('/api/health',(req,res)=>res.json({ok:true}));
 app.post('/api/auth/login',loginLimit,wrap(async(req,res)=>{
   const email=String(req.body?.email||'').trim().toLowerCase();
   const password=String(req.body?.password||'');
-  const [rows]=await db.execute('SELECT id,name,email,role,password_hash,session_version FROM users WHERE email=?',[email]);
+  const [rows]=await db.execute('SELECT id,name,email,role,password_hash,session_version,active FROM users WHERE email=?',[email]);
   const row=rows[0];
-  if(!row || !(await bcrypt.compare(password,row.password_hash))) throw error('E-posta veya şifre hatalı.',401);
+  if(!row || !Number(row.active??1) || !(await bcrypt.compare(password,row.password_hash))) throw error('E-posta veya şifre hatalı.',401);
   const user={id:row.id,name:row.name,email:row.email,role:row.role};
   const tokenUser={...user,sessionVersion:Number(row.session_version||0)};
   res.cookie('session',jwt.sign(tokenUser,signingKey(),{expiresIn:'8h',algorithm:'HS256'}),{
@@ -141,9 +141,20 @@ app.post('/api/staff',auth,onlyAdmin,wrap(async(req,res)=>{
 }));
 app.get('/api/staff',auth,onlyAdmin,wrap(async(req,res)=>{
   const [staff]=await db.execute(
-    "SELECT id,name,email,role,created_at AS createdAt FROM users WHERE role='guard' ORDER BY created_at DESC"
+    "SELECT id,name,email,role,active,created_at AS createdAt FROM users WHERE id<>? ORDER BY created_at DESC", [req.user.id]
   );
   res.json({staff});
+}));
+app.patch('/api/staff/:id',auth,onlyAdmin,wrap(async(req,res)=>{
+  const id=Number(req.params.id),role=req.body?.role,active=req.body?.active;
+  if(!Number.isSafeInteger(id)||id<1)throw error('Geçersiz personel numarası.');
+  if(id===Number(req.user.id))throw error('Kendi yönetici hesabınızın rolünü veya durumunu buradan değiştiremezsiniz.',409);
+  if(!['admin','guard'].includes(role)||typeof active!=='boolean')throw error('Geçerli bir rol ve aktiflik durumu seçin.');
+  const [staff]=await db.execute('SELECT id,name FROM users WHERE id=?',[id]);
+  if(!staff.length)throw error('Personel bulunamadı.',404);
+  await db.execute('UPDATE users SET role=?,active=?,session_version=session_version+1 WHERE id=?',[role,active?1:0,id]);
+  await db.execute('INSERT INTO audit_logs (actor_id,target_user_id,action,details) VALUES (?,?,?,?)',[req.user.id,id,'staff_update',staff[0].name+' adlı personelin rolü/durumu güncellendi: '+role+', '+(active?'aktif':'pasif')]);
+  res.json({ok:true});
 }));
 app.patch('/api/staff/:id/password',auth,onlyAdmin,wrap(async(req,res)=>{
   const id=Number(req.params.id),password=String(req.body?.password||'');
