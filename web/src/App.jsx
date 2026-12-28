@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { allowedDashboardTabs, resolveDashboardTab, routeForTab } from './routes.js';
 
 async function api(path, method='GET', data) {
   let response;
@@ -47,7 +48,37 @@ function PersonFields({value,setValue,exitOnly=false}){
       onChange={onField('phone')} onInput={onField('phone')}/></label>
   </div>;
 }
+function formatPhone(value){
+  const digits=String(value||'').replace(/\D/g,'');
+  let local=digits;
+  if(digits.startsWith('0090'))local=digits.slice(4);
+  else if(digits.startsWith('90')&&digits.length===12)local=digits.slice(2);
+  else if(digits.startsWith('0')&&digits.length===11)local=digits.slice(1);
+  if(/^5\d{9}$/.test(local))return '0'+local.slice(0,3)+' '+local.slice(3,6)+' '+local.slice(6,8)+' '+local.slice(8);
+  return value||'—';
+}
+function validatePersonFields(firstName,lastName,phone){
+  const namePattern=/^[\p{L} '-]{2,60}$/u;
+  if(!namePattern.test(String(firstName||'').trim())||!namePattern.test(String(lastName||'').trim()))return 'Ad ve soyad 2-60 geçerli karakter içermelidir.';
+  const rawPhone=String(phone||'').trim();
+  if(/[^\d+()\s.-]/.test(rawPhone))return 'Telefon yalnızca rakam ve telefon ayraçları içerebilir.';
+  const digits=rawPhone.replace(/\D/g,'');
+  if(digits.length<10||digits.length>15)return 'Telefon numarası 10-15 rakam içermelidir.';
+  return '';
+}
 function Alert({message,kind='error'}){return message?<div className={'alert '+kind}>{message}</div>:null;}
+function useConfirmDialog(){
+  const [message,setMessage]=useState('');
+  const resolver=useRef(null);
+  const ask=useCallback(text=>new Promise(resolve=>{resolver.current=resolve;setMessage(text);}),[]);
+  const close=useCallback(value=>{resolver.current?.(value);resolver.current=null;setMessage('');},[]);
+  const dialog=message?<div className="confirm-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)close(false);}}>
+    <section className="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+      <h3 id="confirm-title">İşlemi onaylayın</h3><p id="confirm-message">{message}</p>
+      <div><button type="button" className="secondary" onClick={()=>close(false)}>Vazgeç</button><button type="button" className="primary" onClick={()=>close(true)}>Onayla</button></div>
+    </section></div>:null;
+  return {ask,dialog};
+}
 function PublicForm({theme,toggleTheme}){
   const params=new URLSearchParams(window.location.search);
   const mode=params.get('mode'),token=params.get('token');
@@ -92,8 +123,10 @@ function PublicForm({theme,toggleTheme}){
     e.preventDefault();setError('');setBusy(true);
     try{
       if(!token)throw new Error('QR kodu bulunamadı.');
-      // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const submitted = Object.fromEntries(new FormData(e.currentTarget));
+      const validation=isExit?((/[^\d+()\s.-]/.test(String(submitted.phone||''))||String(submitted.phone||'').replace(/\D/g,'').length<10||String(submitted.phone||'').replace(/\D/g,'').length>15)?'Telefon numarasını kontrol edin.':''):validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);
+      if(validation)throw new Error(validation);
+      // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const data=isExit
         ? await api('/visits/qr-exit','POST',{token,phone:String(submitted.phone||''),receiptCode:String(submitted.receiptCode||'').trim()})
         : await api('/visits/qr','POST',{
@@ -123,7 +156,7 @@ function PublicForm({theme,toggleTheme}){
     </div>:<><div className="big-symbol">{isExit?'↗':'↘'}</div>
     <h1>{isExit?'Güvenli çıkış kaydı':'Güvenli giriş kaydı'}</h1>
     <p className="muted">{isExit?'Çıkış için girişte yazdığınız telefon numarasını ve size verilen özel kodu girin. Telefonu 05... veya +905... biçiminde yazabilirsiniz.':'İçeri giriş için ad, soyad ve telefon bilgilerinizi girin. Giriş saati otomatik kaydedilir.'}</p>
-    <form onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm} exitOnly={isExit}/>
+    <form noValidate onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm} exitOnly={isExit}/>
       {isExit&&<label className="extra-field">Girişte verilen çıkış kodu
         <input required name="receiptCode" autoComplete="off" value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX (eski kodlar da geçerli)"/>
       </label>}
@@ -148,8 +181,8 @@ function Login({onSuccess,theme,toggleTheme}){
   </div><div className="auth-right"><ThemeToggle theme={theme} onToggle={toggleTheme} className="auth-theme-toggle"/><div className="login-box">
     <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
-    <form onSubmit={submit}><label>E-posta<input required type="email" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Şifre<input required type="password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+    <form onSubmit={submit}><label>E-posta<input required type="email" autoComplete="username" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <label>Şifre<input required type="password" autoComplete="current-password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       <Alert message={error}/><button className="primary full" disabled={busy}>{busy?'Giriş yapılıyor…':'Panele giriş yap'} <span>→</span></button></form>
     <p className="tiny muted centered">Personel hesapları yönetici tarafından oluşturulur.</p></div></div></div>;
 }
@@ -175,6 +208,7 @@ function ManualEntry({afterAdd}){
   async function submit(e){e.preventDefault();setBusy(true);setError('');
     try{
       const submitted=Object.fromEntries(new FormData(e.currentTarget));
+      const validation=validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);if(validation)throw new Error(validation);
       const data=await api('/visits/manual','POST',{
         firstName:String(submitted.firstName||''),lastName:String(submitted.lastName||''),phone:String(submitted.phone||'')
       });
@@ -182,43 +216,48 @@ function ManualEntry({afterAdd}){
     catch(err){setError(err.message);}finally{setBusy(false);}
   }
   return <section className="section-card"><div className="section-heading"><div><h3>Manuel giriş kaydı</h3><p className="muted">Ziyaretçi QR kullanamıyorsa kayıt oluşturun.</p></div><span className="section-icon">✎</span></div>
-    <form onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm}/>
+    <form noValidate onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm}/>
       <p className="tiny muted">Giriş saati sunucuda otomatik kaydedilir.</p><Alert message={error}/>
       {result&&<Alert kind="success" message={'Kayıt #'+result.id+' oluşturuldu. QR çıkışı için özel kod: '+result.receiptCode}/>}
       <button disabled={busy} className="primary full">{busy?'Kaydediliyor…':'+ Giriş kaydı oluştur'}</button></form>
   </section>;
 }
-function DateCell({value}){return value?<span>{new Date(String(value).replace(' ','T')).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>:<span className="muted">—</span>;}
+function DateCell({value}){if(!value)return <span className="muted">—</span>;const raw=String(value);const [date,time='']=raw.split(' ');const [y,m,d]=date.split('-');return <time dateTime={raw.replace(' ','T')}>{`${d}.${m}.${y}`} {time.slice(0,5)}</time>;}
 function StaffForm(){
+  const {ask,dialog}=useConfirmDialog();
   const [form,setForm]=useState({name:'',email:'',password:'',role:'guard'}),[message,setMessage]=useState(''),[error,setError]=useState('');
   const [staff,setStaff]=useState([]),[resetPasswords,setResetPasswords]=useState({}),[resetMessages,setResetMessages]=useState({}),[busyId,setBusyId]=useState(null);
   const loadStaff=useCallback(async()=>{try{const r=await api('/staff');setStaff(r.staff||[]);}catch(e){setError(e.message);}},[]);
   useEffect(()=>{loadStaff();},[loadStaff]);
   async function submit(e){e.preventDefault();setError('');setMessage('');
-    try{await api('/staff','POST',form);setMessage('Personel hesabı oluşturuldu.');setForm({name:'',email:'',password:'',role:'guard'});await loadStaff();}
+    const name=form.name.trim(),email=form.email.trim().toLowerCase();
+    if(name.length<2||name.length>120){setError('Ad soyad 2-120 karakter arasında olmalıdır.');return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError('Geçerli bir e-posta adresi girin.');return;}
+    if(form.password.length<12||form.password.length>128){setError('Şifre 12-128 karakter arasında olmalıdır.');return;}
+    try{await api('/staff','POST',{...form,name,email});setMessage('Personel hesabı oluşturuldu.');setForm({name:'',email:'',password:'',role:'guard'});await loadStaff();}
     catch(e){setError(e.message);}}
   async function resetPassword(person){
     const password=resetPasswords[person.id]||'';
     if(password.length<12){setResetMessages(v=>({...v,[person.id]:'Şifre en az 12 karakter olmalıdır.'}));return;}
-    if(!confirm(person.name+' adlı görevlinin şifresi sıfırlansın mı?'))return;
+    if(!await ask(person.name+' adlı görevlinin şifresi sıfırlansın mı?'))return;
     setBusyId(person.id);setResetMessages(v=>({...v,[person.id]:''}));
     try{await api('/staff/'+person.id+'/password','PATCH',{password});setResetPasswords(v=>({...v,[person.id]:''}));
       setResetMessages(v=>({...v,[person.id]:'Şifre güncellendi. Görevlinin açık oturumları kapatıldı.'}));}
     catch(e){setResetMessages(v=>({...v,[person.id]:e.message}));}
     finally{setBusyId(null);}
   }
-  return <div className="staff-manager">
+  return <>{dialog}<div className="staff-manager">
     <section className="section-card"><div className="section-heading"><div><h3>Personel hesabı oluştur</h3><p className="muted">Yeni güvenlik görevlisi hesabı ekleyin.</p></div></div>
-      <form onSubmit={submit} className="staff-form"><label>Ad Soyad<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
-        <label>E-posta<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
-        <label>İlk şifre (en az 12 karakter)<input required type="password" minLength="12" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
+      <form noValidate onSubmit={submit} className="staff-form"><label>Ad Soyad<input required maxLength="120" autoComplete="name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
+        <label>E-posta<input required type="email" maxLength="191" autoComplete="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
+        <label>İlk şifre (en az 12 karakter)<input required type="password" autoComplete="new-password" minLength="12" maxLength="128" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
         <label>Yetki<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="guard">Güvenlik görevlisi</option><option value="admin">Yönetici</option></select></label>
         <Alert message={error}/><Alert message={message} kind="success"/><button className="primary">Hesap oluştur</button></form>
     </section>
     <section className="section-card staff-list-card"><div className="section-heading"><div><h3>Güvenlik görevlileri</h3><p className="muted">Yönetici yeni şifre belirleyebilir; eski açık oturumlar geçersiz kılınır.</p></div><button className="secondary" type="button" onClick={loadStaff}>↻ Yenile</button></div>
-      {staff.length?staff.map(person=><div className="staff-row" key={person.id}>
-        <div className="staff-person"><strong>{person.name}</strong><small>{person.email}</small></div>
-        <div className="staff-reset"><input type="password" minLength="12" autoComplete="new-password" aria-label={person.name+' için yeni şifre'}
+      {staff.length?staff.map(person=><div className={'staff-row '+(!person.active?'staff-inactive':'')} key={person.id}>
+        <div className="staff-person"><strong>{person.name}</strong><small>{person.email} · {person.role==='admin'?'Yönetici':'Güvenlik görevlisi'} · {person.active?'Aktif':'Pasif'}</small></div>
+        <div className="staff-reset"><select aria-label={person.name+' rolü'} value={person.role} onChange={async e=>{try{await api('/staff/'+person.id,'PATCH',{role:e.target.value,active:Boolean(person.active)});await loadStaff();}catch(err){setError(err.message);}}}><option value="guard">Güvenlik görevlisi</option><option value="admin">Yönetici</option></select><button type="button" className="secondary" onClick={async()=>{try{await api('/staff/'+person.id,'PATCH',{role:person.role,active:!Boolean(person.active)});await loadStaff();}catch(err){setError(err.message);}}}>{person.active?'Pasifleştir':'Etkinleştir'}</button><input type="password" minLength="12" autoComplete="new-password" aria-label={person.name+' için yeni şifre'}
           placeholder="Yeni şifre (en az 12 karakter)" value={resetPasswords[person.id]||''}
           onChange={e=>setResetPasswords(v=>({...v,[person.id]:e.target.value}))}/>
           <button type="button" className="secondary" disabled={busyId===person.id} onClick={()=>resetPassword(person)}>
@@ -227,7 +266,7 @@ function StaffForm(){
         </div>
       </div>):<p className="empty-state">Henüz güvenlik görevlisi hesabı oluşturulmamış.</p>}
     </section>
-  </div>;
+  </div></>;
 }
 function localDate(offset=0){
   const date=new Date();date.setDate(date.getDate()+offset);
@@ -243,7 +282,8 @@ function Reports({isAdmin}){
   const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const load=useCallback(async()=>{
     if(!from||!to)return;
-    setBusy(true);setError('');
+    if(from>to){setData(null);setError('Başlangıç tarihi bitiş tarihinden sonra olamaz.');setBusy(false);return;}
+    setData(null);setBusy(true);setError('');
     try{setData(await api('/reports/range?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)));}
     catch(e){setError(e.message);setData(null);}
     finally{setBusy(false);}
@@ -278,7 +318,7 @@ function Reports({isAdmin}){
         <div className={'report-stat '+tone} key={label}><span>{label}</span><strong>{Number(value||0).toLocaleString('tr-TR')}</strong></div>)}
     </div>
     <section className="section-card chart-card"><div className="section-heading"><div><h3>Günlük giriş ve çıkış grafiği</h3><p className="muted">{dateLabel(from)} – {dateLabel(to)} dönemindeki hareketler</p></div></div>
-      <div className="chart-legend"><span><i className="legend-entry"/> Giriş</span><span><i className="legend-exit"/> Çıkış</span></div>
+      {chartDays.length>0&&<div className="chart-legend"><span><i className="legend-entry"/> Giriş</span><span><i className="legend-exit"/> Çıkış</span></div>}
       {chartDays.length?<div className="bar-chart" role="img" aria-label="Günlere göre giriş ve çıkış sayıları">
         {chartDays.map(day=><div className="chart-column" key={day.day} title={day.day+': '+day.entries+' giriş, '+day.exits+' çıkış'}>
           <div className="chart-bars"><span className="chart-bar entry-bar" style={{height:(day.entries?Math.max(3,day.entries/max*100):0)+'%'}}/>
@@ -299,7 +339,7 @@ function AuditLogs(){
   },[from,to,page]);
   useEffect(()=>{setPage(1);},[from,to]);
   useEffect(()=>{load();},[load]);
-  const actionName={entry:'Giriş kaydı',exit:'Çıkış kaydı',staff_create:'Personel hesabı oluşturma',password_reset:'Personel şifresi sıfırlama',visit_archive:'Ziyaretçi kaydını arşivleme',visit_restore:'Ziyaretçi kaydını geri yükleme'};
+  const actionName={entry:'Giriş kaydı',exit:'Çıkış kaydı',staff_create:'Personel hesabı oluşturma',password_reset:'Personel şifresi sıfırlama',staff_update:'Personel yetki/durum güncelleme',visit_archive:'Ziyaretçi kaydını arşivleme',visit_restore:'Ziyaretçi kaydını geri yükleme'};
   const pageCount=Math.max(1,Math.ceil(data.total/50));
   return <section className="section-card audit-card"><div className="section-heading"><div><h3>İşlem geçmişi</h3><p className="muted">Ziyaretçi ve yönetici işlemleri; işlemi yapan kişi ve zaman bilgisiyle listelenir.</p></div>
       <div className="audit-actions"><a className="secondary download-link" href={'/api/export/audit.csv?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)}>CSV indir</a>
@@ -307,11 +347,11 @@ function AuditLogs(){
     <div className="audit-filters"><label>Başlangıç<input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
       <label>Bitiş<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label></div>
     <Alert message={error}/>
-    <div className="table-wrap"><table><thead><tr><th>TARİH</th><th>İŞLEMİ YAPAN</th><th>İŞLEM</th><th>İLGİLİ KAYIT</th><th>AÇIKLAMA</th></tr></thead>
+    <div className="table-wrap"><table><thead><tr><th scope="col">TARİH</th><th scope="col">İŞLEMİ YAPAN</th><th scope="col">İŞLEM</th><th scope="col">İLGİLİ KAYIT</th><th scope="col">AÇIKLAMA</th></tr></thead>
       <tbody>{data.logs.length?data.logs.map(log=><tr key={log.id}><td><DateCell value={log.createdAt}/></td>
         <td><b>{log.actorName}</b><small>{log.actorRole==='admin'?'Yönetici':log.actorRole==='guard'?'Güvenlik görevlisi':'QR ziyaretçisi'}</small></td>
         <td><Pill tone={log.action==='password_reset'?'info':'neutral'}>{actionName[log.action]||log.action}</Pill></td>
-        <td>{log.visitorName||log.targetUserName||(log.visitId?'Kayıt #'+log.visitId:'—')}</td><td>{log.details||'—'}</td></tr>):
+        <td>{log.visitorName||log.targetUserName||(log.visitId?'Kayıt #'+log.visitId:'—')}</td><td className="audit-description" title={log.details||''}>{log.details||'—'}</td></tr>):
         <tr><td colSpan="5" className="empty-state">{busy?'Kayıtlar yükleniyor…':'Bu tarih aralığında işlem bulunamadı.'}</td></tr>}</tbody></table></div>
     <div className="pagination"><span>{data.total} işlem · Sayfa {page}/{pageCount}</span>
       <div><button className="secondary" disabled={page<=1||busy} onClick={()=>setPage(v=>v-1)}>Önceki</button>
@@ -319,6 +359,7 @@ function AuditLogs(){
   </section>;
 }
 function ArchiveRecords(){
+  const {ask,dialog}=useConfirmDialog();
   const [q,setQ]=useState(''),[from,setFrom]=useState(''),[to,setTo]=useState(''),
     [page,setPage]=useState(1),[data,setData]=useState({visits:[],total:0}),
     [error,setError]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
@@ -335,7 +376,7 @@ function ArchiveRecords(){
   useEffect(()=>{setPage(1);},[q,from,to]);
   useEffect(()=>{load();},[load]);
   async function restoreVisit(visit){
-    if(!confirm('Ziyaretçi kaydı #'+visit.id+' normal ziyaretçi geçmişine geri yüklensin mi?'))return;
+    if(!await ask('Ziyaretçi kaydı #'+visit.id+' normal ziyaretçi geçmişine geri yüklensin mi?'))return;
     setBusy(true);setError('');setNotice('');
     try{
       await api('/visits/'+visit.id+'/restore','PATCH');
@@ -345,7 +386,7 @@ function ArchiveRecords(){
     finally{setBusy(false);}
   }
   const pageCount=Math.max(1,Math.ceil(data.total/50));
-  return <section className="section-card archive-card">
+  return <>{dialog}<section className="section-card archive-card">
     <div className="section-heading"><div><h3>Arşivlenen ziyaretçiler</h3>
       <p className="muted">Arşivlenen kayıtlar burada korunur. Geri yüklenen kayıtlar normal ziyaretçi geçmişinde yeniden görünür.</p></div>
       <button className="secondary" type="button" disabled={busy} onClick={load}>↻ Yenile</button></div>
@@ -357,9 +398,9 @@ function ArchiveRecords(){
       <button className="secondary" type="button" onClick={()=>{setQ('');setFrom('');setTo('');}}>Filtreleri temizle</button>
     </div>
     <div className="history-count archive-count">{data.total} arşivlenmiş kayıt</div>
-    <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>ARŞİVLENME</th><th>ARŞİVLEYEN</th><th>İŞLEM</th></tr></thead>
+    <div className="table-wrap"><table><thead><tr><th scope="col">KİŞİ</th><th scope="col">TELEFON</th><th scope="col">GİRİŞ</th><th scope="col">ÇIKIŞ</th><th scope="col">YÖNTEM</th><th scope="col">ARŞİVLENME</th><th scope="col">ARŞİVLEYEN</th><th scope="col">İŞLEM</th></tr></thead>
       <tbody>{data.visits.length?data.visits.map(v=><tr key={v.id}>
-        <td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td><td>{v.phone}</td>
+        <td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td><td>{formatPhone(v.phone)}</td>
         <td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
         <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
         <td><DateCell value={v.archivedAt}/></td><td>{v.archivedByName}</td>
@@ -368,12 +409,10 @@ function ArchiveRecords(){
     <div className="pagination"><span>{data.total} kayıt · Sayfa {page}/{pageCount}</span>
       <div><button className="secondary" disabled={page<=1||busy} onClick={()=>setPage(v=>v-1)}>Önceki</button>
         <button className="secondary" disabled={page>=pageCount||busy} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
-  </section>;
+  </section></>;
 }
 function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,onRead,onReadAll,onDeleteRead}){
-  const formatTime=value=>value?new Date(String(value).replace(' ','T')).toLocaleString('tr-TR',{
-    day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
-  }):'';
+  const formatTime=value=>{if(!value)return '';const raw=String(value);const [date,time='']=raw.split(' ');const [y,m,d]=date.split('-');return `${d}.${m} ${time.slice(0,5)}`;};
   return <div className="notification-center">
     <button type="button" className="notification-trigger" onClick={onToggle}
       aria-label="Bildirimleri aç" aria-expanded={open} title="Bildirimler">
@@ -400,7 +439,10 @@ function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,o
   </div>;
 }
 function Dashboard({user,onLogout,theme,toggleTheme}){
-  const [tab,setTab]=useState('overview'),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
+  const {ask,dialog}=useConfirmDialog();
+  const allowedTabs=allowedDashboardTabs(user.role);
+  const tabFromPath=()=>resolveDashboardTab(window.location.pathname,user.role);
+  const [tab,setTab]=useState(tabFromPath),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
@@ -426,6 +468,8 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       setReadCount(Number(result.readCount||0));
     }catch{}
   },[]);
+  useEffect(()=>{const onPop=()=>setTab(tabFromPath());window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
+  useEffect(()=>{if(!allowedTabs.includes(tab)){setTab('overview');return;}const path=routeForTab(tab);if(window.location.pathname!==path)window.history.pushState({tab},'',path);},[tab,user.role]);
   useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
@@ -437,11 +481,11 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     loadNotifications();
     return ()=>{events.close();clearInterval(interval);clearInterval(notificationInterval);};
   },[load,loadNotifications]);
-  async function exitVisit(id){if(!confirm('Kayıt #'+id+' için çıkış işlemi tamamlansın mı?'))return;setBusy(true);
+  async function exitVisit(id){if(!await ask('Kayıt #'+id+' için çıkış işlemi tamamlansın mı?'))return;setBusy(true);
     try{await api('/visits/'+id+'/exit','PATCH');setNotice('Kayıt #'+id+' için çıkış tamamlandı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}}
   async function archiveVisit(id){
-    if(!confirm('Çıkışı tamamlanmış #'+id+' numaralı kayıt arşive taşınsın mı? Kayıt silinmeyecek ve gerektiğinde geri yüklenebilecek.'))return;
+    if(!await ask('Çıkışı tamamlanmış #'+id+' numaralı kayıt arşive taşınsın mı? Kayıt silinmeyecek ve gerektiğinde geri yüklenebilecek.'))return;
     setBusy(true);setFailure('');setNotice('');
     try{await api('/visits/'+id+'/archive','PATCH');setNotice('Kayıt #'+id+' arşive taşındı.');await load();}
     catch(e){setFailure(e.message);}finally{setBusy(false);}
@@ -463,7 +507,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
   }
   async function deleteReadNotifications(){
     if(!readCount)return;
-    if(!confirm(`${readCount} okunmuş bildirim silinsin mi? Bu işlem geri alınamaz.`))return;
+    if(!await ask(`${readCount} okunmuş bildirim silinsin mi? Bu işlem geri alınamaz.`))return;
     try{
       const result=await api('/notifications/read','DELETE');
       await loadNotifications();
@@ -473,7 +517,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
   async function logout(){await api('/auth/logout','POST').catch(()=>{});onLogout();}
   const fmt=x=>Number(x||0).toLocaleString('tr-TR');
   const labels={overview:'Genel bakış',visits:'Ziyaret kayıtları',archive:'Arşiv',entry:'Manuel kayıt',qr:'QR kod noktası',reports:'Raporlar',audit:'İşlem geçmişi',staff:'Personel yönetimi'};
-  return <div className="app-layout">{mobileMenuOpen&&<button type="button" className="mobile-menu-backdrop" aria-label="Menüyü kapat" onClick={()=>setMobileMenuOpen(false)}/>}<aside className={'sidebar '+(mobileMenuOpen?'mobile-open':'')}>
+  return <>{dialog}<div className="app-layout">{mobileMenuOpen&&<button type="button" className="mobile-menu-backdrop" aria-label="Menüyü kapat" onClick={()=>setMobileMenuOpen(false)}/>}<aside className={'sidebar '+(mobileMenuOpen?'mobile-open':'')}>
     <div className="brand"><Logo/><div><strong>GÜVENLİK</strong><small>Giriş / Çıkış Yönetimi</small></div></div>
     <div className="menu-label">YÖNETİM</div>
     {[['overview','▦','Genel bakış'],['visits','☷','Ziyaret kayıtları'],...(user.role==='admin'?[['archive','▤','Arşiv']]:[]),['entry','✎','Manuel kayıt'],['qr','▦','QR kod noktası'],['reports','▥','Raporlar'],...(user.role==='admin'?[['audit','◷','İşlem geçmişi'],['staff','♙','Personel yönetimi']]:[])].map(([key,ico,title])=>
@@ -488,9 +532,9 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
       <Alert message={notice} kind="success"/><Alert message={failure}/>
-      {(tab==='overview'||tab==='visits')&&<><div className="stat-grid">
+      {(tab==='overview'||tab==='visits')&&<>{tab==='overview'&&<div className="stat-grid">
         {[['İçerideki kişiler',fmt(summary.active),'inside'],['Bugünkü girişler',fmt(summary.today),'daily'],['QR kayıtları',fmt(summary.qr),'qrstat'],['Manuel kayıtlar',fmt(summary.manual),'manual']].map(([label,count,style])=>
-          <div className={'stat-card '+style} key={label}><span>{label}</span><strong>{count}</strong><small>Güncel veritabanı bilgisi</small></div>)}</div>
+          <div className={'stat-card '+style} key={label}><span>{label}</span><strong>{count}</strong><small>Güncel veritabanı bilgisi</small></div>)}</div>}
         <section className="section-card table-section"><div className="section-heading"><div><h3>{user.role==='admin'?'Tüm ziyaretçi geçmişi':'Ziyaret kayıtları'}</h3><p className="muted">Girişler, çıkışlar ve kayıt yöntemlerini takip edin.</p></div></div>
           <div className="filters">
             <input aria-label="Kayıt ara" placeholder="Ad, soyad veya telefon ile ara…" value={query} onChange={e=>setQuery(e.target.value)}/>
@@ -500,12 +544,12 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
             {user.role==='admin'&&<label className="check"><input type="checkbox" checked={activeOnly} onChange={e=>setActiveOnly(e.target.checked)}/> Yalnızca içeridekiler</label>}
             <button type="button" className="secondary clear-filters" onClick={()=>{setQuery('');setDateFrom('');setDateTo('');setMethod('');setActiveOnly(user.role!=='admin');}}>Filtreleri temizle</button>
             <span className="history-count">{total} kayıt</span></div>
-          <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>DURUM / İŞLEM</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th scope="col">KİŞİ</th><th scope="col">TELEFON</th><th scope="col">GİRİŞ</th><th scope="col">ÇIKIŞ</th><th scope="col">YÖNTEM</th><th scope="col">DURUM / İŞLEM</th></tr></thead>
             <tbody>{visits.length?visits.map(v=><tr key={v.id}><td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td>
-              <td>{v.phone}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
+              <td>{formatPhone(v.phone)}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
               <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
               <td>{v.exitAt?<span className="row-actions"><Pill>Çıkış yaptı</Pill>{user.role==='admin'&&<button type="button" disabled={busy} className="archive-btn" onClick={()=>archiveVisit(v.id)}>Arşivle</button>}</span>:<button disabled={busy} className="exit-btn" onClick={()=>exitVisit(v.id)}>Çıkış ver →</button>}</td></tr>):
-              <tr><td className="empty-state" colSpan="6">Henüz bu filtreye uygun kayıt bulunmuyor.</td></tr>}</tbody></table></div>
+              <tr><td className="empty-state" colSpan="6">Filtrelerle eşleşen ziyaretçi kaydı bulunamadı.</td></tr>}</tbody></table></div>
           <div className="pagination"><span>{total} kayıt · Sayfa {page}/{Math.max(1,Math.ceil(total/50))}</span>
             <div><button className="secondary" disabled={page<=1} onClick={()=>setPage(v=>v-1)}>Önceki</button>
               <button className="secondary" disabled={page>=Math.max(1,Math.ceil(total/50))} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
@@ -517,7 +561,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       {tab==='audit'&&user.role==='admin'&&<AuditLogs/>}
       {tab==='staff'&&user.role==='admin'&&<StaffForm/>}
       <footer className="app-footer">Güvenlik Giriş-Çıkış Takip Sistemi · Ders projesi prototipi · Veriler erişim yetkileriyle korunmalıdır.</footer>
-    </div></main></div>;
+    </div></main></div></>;
 }
 export default function App(){
   const params=new URLSearchParams(window.location.search);

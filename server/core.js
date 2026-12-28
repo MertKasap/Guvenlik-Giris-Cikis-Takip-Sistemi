@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 
 export function normalizePhone(input) {
-  const raw = String(input ?? '').trim().replace(/[^\d+]/g, '');
+  const source=String(input ?? '').trim();
+  if(/[^\d+()\s.-]/.test(source)) throw Object.assign(new Error('Telefon yalnızca rakam ve telefon ayraçları içerebilir.'),{status:400});
+  const raw = source.replace(/[^\d+]/g, '');
   const digits = raw.replace(/^\+/, '');
   let local = null;
   if (/^5\d{9}$/.test(digits)) local = digits;
@@ -26,10 +28,10 @@ export function phoneLookupVariants(input) {
 export function cleanPerson(input = {}) {
   const firstName = String(input.firstName ?? '').trim().replace(/\s+/g, ' ');
   const lastName = String(input.lastName ?? '').trim().replace(/\s+/g, ' ');
-  const phone = normalizePhone(input.phone);
   if (!/^[\p{L} '-]{2,60}$/u.test(firstName) || !/^[\p{L} '-]{2,60}$/u.test(lastName)) {
     throw Object.assign(new Error('Ad ve soyad 2-60 geçerli karakter içermelidir.'), { status: 400 });
   }
+  const phone = normalizePhone(input.phone);
   if (!/^\+?\d{10,15}$/.test(phone)) {
     throw Object.assign(new Error('Telefon 10-15 rakam içermelidir.'), { status: 400 });
   }
@@ -102,4 +104,22 @@ export function validateArchiveTransition(visit, action) {
     throw Object.assign(new Error('Bu kayıt arşivde olmadığı için geri yüklenemez.'), { status: 409 });
   }
   return true;
+}
+
+export function validateDateRange(query={},required=false){
+  const from=String(query.from||'').trim(),to=String(query.to||'').trim();
+  const valid=value=>{
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+    const date=new Date(value+'T00:00:00.000Z');
+    return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+  };
+  if((from&&!valid(from))||(to&&!valid(to)))throw Object.assign(new Error('Tarih YYYY-AA-GG biçiminde olmalıdır.'),{status:400});
+  if(from&&to&&from>to)throw Object.assign(new Error('Başlangıç tarihi bitiş tarihinden sonra olamaz.'),{status:400});
+  if(required&&(!from||!to))throw Object.assign(new Error('Başlangıç ve bitiş tarihlerini seçin.'),{status:400});
+  return {from,to};
+}
+
+export function hasAdminAccess(user){return user?.role==='admin';}
+export function canChangeStaffAccess({targetRole,targetActive,nextRole,nextActive,activeAdminCount}){
+  return !(targetRole==='admin'&&Boolean(targetActive)&&(!nextActive||nextRole!=='admin')&&Number(activeAdminCount)<=1);
 }

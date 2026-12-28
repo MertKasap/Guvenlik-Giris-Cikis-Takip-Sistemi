@@ -9,11 +9,15 @@ import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import { db } from './db.js';
-import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition } from './core.js';
+import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange, hasAdminAccess, canChangeStaffAccess } from './core.js';
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy:false }));
+app.use(helmet({
+  contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],fontSrc:["'self'",'data:'],imgSrc:["'self'",'data:'],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"]}},
+  permissionsPolicy:{features:{camera:[],microphone:[],geolocation:[],payment:[]}}
+}));
+app.use((req,res,next)=>{res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=(), payment=()');res.removeHeader('Server');res.removeHeader('X-Powered-By');next();});
 app.use(express.json({limit:'15kb'}));
 app.use(cookieParser());
 function error(msg,status=400){return Object.assign(new Error(msg),{status});}
@@ -33,15 +37,15 @@ function userFromCookie(req){
 function auth(req,res,next){
   req.user=userFromCookie(req);
   if(!req.user) return next(error('Oturum açmalısınız.',401));
-  db.execute('SELECT session_version FROM users WHERE id=?',[req.user.id])
+  db.execute('SELECT session_version,active FROM users WHERE id=?',[req.user.id])
     .then(([rows])=>{
-      if(!rows.length || Number(rows[0].session_version||0)!==Number(req.user.sessionVersion||0))
+      if(!rows.length || !Number(rows[0].active??1) || Number(rows[0].session_version||0)!==Number(req.user.sessionVersion||0))
         return next(error('Oturumunuz yenilendi. Lütfen tekrar giriş yapın.',401));
       next();
     }).catch(next);
 }
 function onlyAdmin(req,res,next){
-  if(req.user.role!=='admin') return next(error('Yönetici yetkisi gerekiyor.',403));
+  if(!hasAdminAccess(req.user)) return next(error('Yönetici yetkisi gerekiyor.',403));
   next();
 }
 const base=(process.env.PUBLIC_BASE_URL||'').replace(/\/$/,'');
@@ -74,9 +78,9 @@ app.get('/api/health',(req,res)=>res.json({ok:true}));
 app.post('/api/auth/login',loginLimit,wrap(async(req,res)=>{
   const email=String(req.body?.email||'').trim().toLowerCase();
   const password=String(req.body?.password||'');
-  const [rows]=await db.execute('SELECT id,name,email,role,password_hash,session_version FROM users WHERE email=?',[email]);
+  const [rows]=await db.execute('SELECT id,name,email,role,password_hash,session_version,active FROM users WHERE email=?',[email]);
   const row=rows[0];
-  if(!row || !(await bcrypt.compare(password,row.password_hash))) throw error('E-posta veya şifre hatalı.',401);
+  if(!row || !Number(row.active??1) || !(await bcrypt.compare(password,row.password_hash))) throw error('E-posta veya şifre hatalı.',401);
   const user={id:row.id,name:row.name,email:row.email,role:row.role};
   const tokenUser={...user,sessionVersion:Number(row.session_version||0)};
   res.cookie('session',jwt.sign(tokenUser,signingKey(),{expiresIn:'8h',algorithm:'HS256'}),{
@@ -137,15 +141,31 @@ app.post('/api/staff',auth,onlyAdmin,wrap(async(req,res)=>{
 }));
 app.get('/api/staff',auth,onlyAdmin,wrap(async(req,res)=>{
   const [staff]=await db.execute(
-    "SELECT id,name,email,role,created_at AS createdAt FROM users WHERE role='guard' ORDER BY created_at DESC"
+    "SELECT id,name,email,role,active,created_at AS createdAt FROM users WHERE id<>? ORDER BY created_at DESC", [req.user.id]
   );
   res.json({staff});
+}));
+app.patch('/api/staff/:id',auth,onlyAdmin,wrap(async(req,res)=>{
+  const id=Number(req.params.id),role=req.body?.role,active=req.body?.active;
+  if(!Number.isSafeInteger(id)||id<1)throw error('Geçersiz personel numarası.');
+  if(id===Number(req.user.id))throw error('Kendi yönetici hesabınızın rolünü veya durumunu buradan değiştiremezsiniz.',409);
+  if(!['admin','guard'].includes(role)||typeof active!=='boolean')throw error('Geçerli bir rol ve aktiflik durumu seçin.');
+  const [staff]=await db.execute('SELECT id,name,role,active FROM users WHERE id=?',[id]);
+  if(!staff.length)throw error('Personel bulunamadı.',404);
+  if(staff[0].role==='admin'&&Number(staff[0].active)&&(!active||role!=='admin')){
+    const [[admins]]=await db.execute("SELECT COUNT(*) AS total FROM users WHERE role='admin' AND active=1");
+    if(!canChangeStaffAccess({targetRole:staff[0].role,targetActive:staff[0].active,nextRole:role,nextActive:active,activeAdminCount:admins.total}))
+      throw error('Sistemde en az bir aktif yönetici hesabı kalmalıdır.',409);
+  }
+  await db.execute('UPDATE users SET role=?,active=?,session_version=session_version+1 WHERE id=?',[role,active?1:0,id]);
+  await db.execute('INSERT INTO audit_logs (actor_id,target_user_id,action,details) VALUES (?,?,?,?)',[req.user.id,id,'staff_update',staff[0].name+' adlı personelin rolü/durumu güncellendi: '+role+', '+(active?'aktif':'pasif')]);
+  res.json({ok:true});
 }));
 app.patch('/api/staff/:id/password',auth,onlyAdmin,wrap(async(req,res)=>{
   const id=Number(req.params.id),password=String(req.body?.password||'');
   if(!Number.isSafeInteger(id)||id<1) throw error('Geçersiz personel numarası.');
   if(password.length<12||password.length>128) throw error('Yeni şifre 12-128 karakter arasında olmalıdır.');
-  const [staff]=await db.execute("SELECT id,name FROM users WHERE id=? AND role='guard' LIMIT 1",[id]);
+  const [staff]=await db.execute("SELECT id,name FROM users WHERE id=? LIMIT 1",[id]);
   if(!staff.length) throw error('Güvenlik görevlisi bulunamadı.',404);
   await db.execute('UPDATE users SET password_hash=?,session_version=session_version+1 WHERE id=?',
     [await bcrypt.hash(password,12),id]);
@@ -301,18 +321,7 @@ app.get('/api/reports/summary',auth,wrap(async(req,res)=>{
     FROM visits`);
   res.json(rows[0]);
 }));
-function readDateRange(query,required=false){
-  const from=String(query.from||'').trim(),to=String(query.to||'').trim();
-  const valid=value=>{
-    if(!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const date=new Date(value+'T00:00:00.000Z');
-    return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
-  };
-  if((from&&!valid(from))||(to&&!valid(to))) throw error('Tarih YYYY-AA-GG biçiminde olmalıdır.');
-  if(from&&to&&from>to) throw error('Başlangıç tarihi bitiş tarihinden sonra olamaz.');
-  if(required&&(!from||!to)) throw error('Başlangıç ve bitiş tarihlerini seçin.');
-  return {from,to};
-}
+function readDateRange(query,required=false){return validateDateRange(query,required);}
 function sendCsv(res,filename,headers,rows){
   const content=[headers,...rows].map(row=>row.map(csvCell).join(',')).join('\r\n');
   res.setHeader('Content-Type','text/csv; charset=utf-8');
