@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPerson, normalizePhone, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange } from './core.js';
+import { cleanPerson, normalizePhone, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange, hasAdminAccess, canChangeStaffAccess } from './core.js';
 
 process.env.QR_SIGNING_SECRET='unique-test-secret-longer-than-thirty-two-characters';
 
@@ -141,4 +141,20 @@ test('Yönetici doğrudan arşiv, denetim ve personel rotalarına girebilir',()=
 test('Genel bakış kök URL kullanır; diğer menüler kendi rotalarını kullanır',()=>{
   assert.equal(routeForTab('overview'),'/');
   assert.equal(routeForTab('visits'),'/visits');
+});
+
+test('Yalnızca admin rolü yönetici API erişimine sahiptir',()=>{
+  assert.equal(hasAdminAccess({role:'admin'}),true);
+  assert.equal(hasAdminAccess({role:'guard'}),false);
+  assert.equal(hasAdminAccess(null),false);
+});
+test('Son aktif yönetici pasifleştirilemez veya güvenlik rolüne düşürülemez',()=>{
+  assert.equal(canChangeStaffAccess({targetRole:'admin',targetActive:1,nextRole:'admin',nextActive:false,activeAdminCount:1}),false);
+  assert.equal(canChangeStaffAccess({targetRole:'admin',targetActive:1,nextRole:'guard',nextActive:true,activeAdminCount:1}),false);
+});
+test('Birden fazla aktif yönetici varsa hesap rolü değiştirilebilir',()=>{
+  assert.equal(canChangeStaffAccess({targetRole:'admin',targetActive:1,nextRole:'guard',nextActive:true,activeAdminCount:2}),true);
+});
+test('Güvenlik görevlisi hesabının kapatılması son admin kuralını etkilemez',()=>{
+  assert.equal(canChangeStaffAccess({targetRole:'guard',targetActive:1,nextRole:'guard',nextActive:false,activeAdminCount:1}),true);
 });
