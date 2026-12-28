@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
+import { allowedDashboardTabs, resolveDashboardTab, routeForTab } from './routes.js';
 
 async function api(path, method='GET', data) {
   let response;
@@ -437,8 +438,8 @@ function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,o
 }
 function Dashboard({user,onLogout,theme,toggleTheme}){
   const {ask,dialog}=useConfirmDialog();
-  const allowedTabs=['overview','visits','entry','qr','reports',...(user.role==='admin'?['archive','audit','staff']:[])];
-  const tabFromPath=()=>{const value=window.location.pathname.split('/').filter(Boolean)[0]||'overview';return allowedTabs.includes(value)?value:'overview';};
+  const allowedTabs=allowedDashboardTabs(user.role);
+  const tabFromPath=()=>resolveDashboardTab(window.location.pathname,user.role);
   const [tab,setTab]=useState(tabFromPath),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
@@ -466,7 +467,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     }catch{}
   },[]);
   useEffect(()=>{const onPop=()=>setTab(tabFromPath());window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
-  useEffect(()=>{if(!allowedTabs.includes(tab)){setTab('overview');return;}const path=tab==='overview'?'/':'/'+tab;if(window.location.pathname!==path)window.history.pushState({tab},'',path);},[tab,user.role]);
+  useEffect(()=>{if(!allowedTabs.includes(tab)){setTab('overview');return;}const path=routeForTab(tab);if(window.location.pathname!==path)window.history.pushState({tab},'',path);},[tab,user.role]);
   useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
