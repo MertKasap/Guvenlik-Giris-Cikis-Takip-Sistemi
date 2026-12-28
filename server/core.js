@@ -26,10 +26,10 @@ export function phoneLookupVariants(input) {
 export function cleanPerson(input = {}) {
   const firstName = String(input.firstName ?? '').trim().replace(/\s+/g, ' ');
   const lastName = String(input.lastName ?? '').trim().replace(/\s+/g, ' ');
-  const phone = normalizePhone(input.phone);
   if (!/^[\p{L} '-]{2,60}$/u.test(firstName) || !/^[\p{L} '-]{2,60}$/u.test(lastName)) {
     throw Object.assign(new Error('Ad ve soyad 2-60 geçerli karakter içermelidir.'), { status: 400 });
   }
+  const phone = normalizePhone(input.phone);
   if (!/^\+?\d{10,15}$/.test(phone)) {
     throw Object.assign(new Error('Telefon 10-15 rakam içermelidir.'), { status: 400 });
   }
