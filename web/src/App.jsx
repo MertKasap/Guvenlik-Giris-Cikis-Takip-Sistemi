@@ -234,9 +234,9 @@ function StaffForm(){
         <Alert message={error}/><Alert message={message} kind="success"/><button className="primary">Hesap oluştur</button></form>
     </section>
     <section className="section-card staff-list-card"><div className="section-heading"><div><h3>Güvenlik görevlileri</h3><p className="muted">Yönetici yeni şifre belirleyebilir; eski açık oturumlar geçersiz kılınır.</p></div><button className="secondary" type="button" onClick={loadStaff}>↻ Yenile</button></div>
-      {staff.length?staff.map(person=><div className="staff-row" key={person.id}>
-        <div className="staff-person"><strong>{person.name}</strong><small>{person.email}</small></div>
-        <div className="staff-reset"><input type="password" minLength="12" autoComplete="new-password" aria-label={person.name+' için yeni şifre'}
+      {staff.length?staff.map(person=><div className={'staff-row '+(!person.active?'staff-inactive':'')} key={person.id}>
+        <div className="staff-person"><strong>{person.name}</strong><small>{person.email} · {person.role==='admin'?'Yönetici':'Güvenlik görevlisi'} · {person.active?'Aktif':'Pasif'}</small></div>
+        <div className="staff-reset"><select aria-label={person.name+' rolü'} value={person.role} onChange={async e=>{try{await api('/staff/'+person.id,'PATCH',{role:e.target.value,active:Boolean(person.active)});await loadStaff();}catch(err){setError(err.message);}}}><option value="guard">Güvenlik görevlisi</option><option value="admin">Yönetici</option></select><button type="button" className="secondary" onClick={async()=>{try{await api('/staff/'+person.id,'PATCH',{role:person.role,active:!Boolean(person.active)});await loadStaff();}catch(err){setError(err.message);}}}>{person.active?'Pasifleştir':'Etkinleştir'}</button><input type="password" minLength="12" autoComplete="new-password" aria-label={person.name+' için yeni şifre'}
           placeholder="Yeni şifre (en az 12 karakter)" value={resetPasswords[person.id]||''}
           onChange={e=>setResetPasswords(v=>({...v,[person.id]:e.target.value}))}/>
           <button type="button" className="secondary" disabled={busyId===person.id} onClick={()=>resetPassword(person)}>
@@ -318,7 +318,7 @@ function AuditLogs(){
   },[from,to,page]);
   useEffect(()=>{setPage(1);},[from,to]);
   useEffect(()=>{load();},[load]);
-  const actionName={entry:'Giriş kaydı',exit:'Çıkış kaydı',staff_create:'Personel hesabı oluşturma',password_reset:'Personel şifresi sıfırlama',visit_archive:'Ziyaretçi kaydını arşivleme',visit_restore:'Ziyaretçi kaydını geri yükleme'};
+  const actionName={entry:'Giriş kaydı',exit:'Çıkış kaydı',staff_create:'Personel hesabı oluşturma',password_reset:'Personel şifresi sıfırlama',staff_update:'Personel yetki/durum güncelleme',visit_archive:'Ziyaretçi kaydını arşivleme',visit_restore:'Ziyaretçi kaydını geri yükleme'};
   const pageCount=Math.max(1,Math.ceil(data.total/50));
   return <section className="section-card audit-card"><div className="section-heading"><div><h3>İşlem geçmişi</h3><p className="muted">Ziyaretçi ve yönetici işlemleri; işlemi yapan kişi ve zaman bilgisiyle listelenir.</p></div>
       <div className="audit-actions"><a className="secondary download-link" href={'/api/export/audit.csv?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)}>CSV indir</a>
