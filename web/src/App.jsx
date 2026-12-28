@@ -148,8 +148,8 @@ function Login({onSuccess,theme,toggleTheme}){
   </div><div className="auth-right"><ThemeToggle theme={theme} onToggle={toggleTheme} className="auth-theme-toggle"/><div className="login-box">
     <div className="login-brand"><Wordmark className="login-wordmark"/><span>Güvenlik Giriş-Çıkış Yönetimi</span></div>
     <h2>Tekrar hoş geldiniz</h2><p className="muted">Güvenlik görevlisi veya yönetici hesabınızla oturum açın.</p>
-    <form onSubmit={submit}><label>E-posta<input required type="email" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
-      <label>Şifre<input required type="password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
+    <form onSubmit={submit}><label>E-posta<input required type="email" autoComplete="username" placeholder="ornek@kurum.com" value={email} onChange={e=>setEmail(e.target.value)}/></label>
+      <label>Şifre<input required type="password" autoComplete="current-password" placeholder="••••••••••••" value={password} onChange={e=>setPassword(e.target.value)}/></label>
       <Alert message={error}/><button className="primary full" disabled={busy}>{busy?'Giriş yapılıyor…':'Panele giriş yap'} <span>→</span></button></form>
     <p className="tiny muted centered">Personel hesapları yönetici tarafından oluşturulur.</p></div></div></div>;
 }
@@ -188,7 +188,7 @@ function ManualEntry({afterAdd}){
       <button disabled={busy} className="primary full">{busy?'Kaydediliyor…':'+ Giriş kaydı oluştur'}</button></form>
   </section>;
 }
-function DateCell({value}){return value?<span>{new Date(String(value).replace(' ','T')).toLocaleString('tr-TR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</span>:<span className="muted">—</span>;}
+function DateCell({value}){if(!value)return <span className="muted">—</span>;const raw=String(value);const [date,time='']=raw.split(' ');const [y,m,d]=date.split('-');return <time dateTime={raw.replace(' ','T')}>{`${d}.${m}.${y}`} {time.slice(0,5)}</time>;}
 function StaffForm(){
   const [form,setForm]=useState({name:'',email:'',password:'',role:'guard'}),[message,setMessage]=useState(''),[error,setError]=useState('');
   const [staff,setStaff]=useState([]),[resetPasswords,setResetPasswords]=useState({}),[resetMessages,setResetMessages]=useState({}),[busyId,setBusyId]=useState(null);
@@ -243,6 +243,7 @@ function Reports({isAdmin}){
   const [data,setData]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const load=useCallback(async()=>{
     if(!from||!to)return;
+    if(from>to){setData(null);setError('Başlangıç tarihi bitiş tarihinden sonra olamaz.');setBusy(false);return;}
     setBusy(true);setError('');
     try{setData(await api('/reports/range?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)));}
     catch(e){setError(e.message);setData(null);}
@@ -278,7 +279,7 @@ function Reports({isAdmin}){
         <div className={'report-stat '+tone} key={label}><span>{label}</span><strong>{Number(value||0).toLocaleString('tr-TR')}</strong></div>)}
     </div>
     <section className="section-card chart-card"><div className="section-heading"><div><h3>Günlük giriş ve çıkış grafiği</h3><p className="muted">{dateLabel(from)} – {dateLabel(to)} dönemindeki hareketler</p></div></div>
-      <div className="chart-legend"><span><i className="legend-entry"/> Giriş</span><span><i className="legend-exit"/> Çıkış</span></div>
+      {chartDays.length>0&&<div className="chart-legend"><span><i className="legend-entry"/> Giriş</span><span><i className="legend-exit"/> Çıkış</span></div>}
       {chartDays.length?<div className="bar-chart" role="img" aria-label="Günlere göre giriş ve çıkış sayıları">
         {chartDays.map(day=><div className="chart-column" key={day.day} title={day.day+': '+day.entries+' giriş, '+day.exits+' çıkış'}>
           <div className="chart-bars"><span className="chart-bar entry-bar" style={{height:(day.entries?Math.max(3,day.entries/max*100):0)+'%'}}/>
@@ -307,11 +308,11 @@ function AuditLogs(){
     <div className="audit-filters"><label>Başlangıç<input type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)}/></label>
       <label>Bitiş<input type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)}/></label></div>
     <Alert message={error}/>
-    <div className="table-wrap"><table><thead><tr><th>TARİH</th><th>İŞLEMİ YAPAN</th><th>İŞLEM</th><th>İLGİLİ KAYIT</th><th>AÇIKLAMA</th></tr></thead>
+    <div className="table-wrap"><table><thead><tr><th scope="col">TARİH</th><th scope="col">İŞLEMİ YAPAN</th><th scope="col">İŞLEM</th><th scope="col">İLGİLİ KAYIT</th><th scope="col">AÇIKLAMA</th></tr></thead>
       <tbody>{data.logs.length?data.logs.map(log=><tr key={log.id}><td><DateCell value={log.createdAt}/></td>
         <td><b>{log.actorName}</b><small>{log.actorRole==='admin'?'Yönetici':log.actorRole==='guard'?'Güvenlik görevlisi':'QR ziyaretçisi'}</small></td>
         <td><Pill tone={log.action==='password_reset'?'info':'neutral'}>{actionName[log.action]||log.action}</Pill></td>
-        <td>{log.visitorName||log.targetUserName||(log.visitId?'Kayıt #'+log.visitId:'—')}</td><td>{log.details||'—'}</td></tr>):
+        <td>{log.visitorName||log.targetUserName||(log.visitId?'Kayıt #'+log.visitId:'—')}</td><td className="audit-description" title={log.details||''}>{log.details||'—'}</td></tr>):
         <tr><td colSpan="5" className="empty-state">{busy?'Kayıtlar yükleniyor…':'Bu tarih aralığında işlem bulunamadı.'}</td></tr>}</tbody></table></div>
     <div className="pagination"><span>{data.total} işlem · Sayfa {page}/{pageCount}</span>
       <div><button className="secondary" disabled={page<=1||busy} onClick={()=>setPage(v=>v-1)}>Önceki</button>
@@ -357,7 +358,7 @@ function ArchiveRecords(){
       <button className="secondary" type="button" onClick={()=>{setQ('');setFrom('');setTo('');}}>Filtreleri temizle</button>
     </div>
     <div className="history-count archive-count">{data.total} arşivlenmiş kayıt</div>
-    <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>ARŞİVLENME</th><th>ARŞİVLEYEN</th><th>İŞLEM</th></tr></thead>
+    <div className="table-wrap"><table><thead><tr><th scope="col">KİŞİ</th><th scope="col">TELEFON</th><th scope="col">GİRİŞ</th><th scope="col">ÇIKIŞ</th><th scope="col">YÖNTEM</th><th scope="col">ARŞİVLENME</th><th scope="col">ARŞİVLEYEN</th><th scope="col">İŞLEM</th></tr></thead>
       <tbody>{data.visits.length?data.visits.map(v=><tr key={v.id}>
         <td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td><td>{v.phone}</td>
         <td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
@@ -400,7 +401,9 @@ function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,o
   </div>;
 }
 function Dashboard({user,onLogout,theme,toggleTheme}){
-  const [tab,setTab]=useState('overview'),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
+  const allowedTabs=['overview','visits','entry','qr','reports',...(user.role==='admin'?['archive','audit','staff']:[])];
+  const tabFromPath=()=>{const value=window.location.pathname.split('/').filter(Boolean)[0]||'overview';return allowedTabs.includes(value)?value:'overview';};
+  const [tab,setTab]=useState(tabFromPath),[mobileMenuOpen,setMobileMenuOpen]=useState(false),[visits,setVisits]=useState([]),[summary,setSummary]=useState({}),[query,setQuery]=useState(''),
     [dateFrom,setDateFrom]=useState(''),[dateTo,setDateTo]=useState(''),[method,setMethod]=useState(''),
     [activeOnly,setActiveOnly]=useState(user.role!=='admin'),[page,setPage]=useState(1),[total,setTotal]=useState(0),
     [notice,setNotice]=useState(''),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
@@ -426,6 +429,8 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
       setReadCount(Number(result.readCount||0));
     }catch{}
   },[]);
+  useEffect(()=>{const onPop=()=>setTab(tabFromPath());window.addEventListener('popstate',onPop);return()=>window.removeEventListener('popstate',onPop);},[]);
+  useEffect(()=>{if(!allowedTabs.includes(tab)){setTab('overview');return;}const path=tab==='overview'?'/':'/'+tab;if(window.location.pathname!==path)window.history.pushState({tab},'',path);},[tab,user.role]);
   useEffect(()=>{setPage(1);},[query,activeOnly,dateFrom,dateTo,method]);
   useEffect(()=>{load();},[load]);
   useEffect(()=>{
@@ -488,7 +493,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
     <div className="main-content"><div className="page-header"><div><h1>{labels[tab]}</h1>
       <p>QR ve manuel güvenlik giriş-çıkış takip sistemi</p></div>{['overview','visits'].includes(tab)&&<button className="secondary" onClick={load}>↻ Yenile</button>}</div>
       <Alert message={notice} kind="success"/><Alert message={failure}/>
-      {(tab==='overview'||tab==='visits')&&<><div className="stat-grid">
+      {(tab==='overview'||tab==='visits')&&<>{tab==='overview'&&<div className="stat-grid">
         {[['İçerideki kişiler',fmt(summary.active),'inside'],['Bugünkü girişler',fmt(summary.today),'daily'],['QR kayıtları',fmt(summary.qr),'qrstat'],['Manuel kayıtlar',fmt(summary.manual),'manual']].map(([label,count,style])=>
           <div className={'stat-card '+style} key={label}><span>{label}</span><strong>{count}</strong><small>Güncel veritabanı bilgisi</small></div>)}</div>
         <section className="section-card table-section"><div className="section-heading"><div><h3>{user.role==='admin'?'Tüm ziyaretçi geçmişi':'Ziyaret kayıtları'}</h3><p className="muted">Girişler, çıkışlar ve kayıt yöntemlerini takip edin.</p></div></div>
@@ -500,7 +505,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
             {user.role==='admin'&&<label className="check"><input type="checkbox" checked={activeOnly} onChange={e=>setActiveOnly(e.target.checked)}/> Yalnızca içeridekiler</label>}
             <button type="button" className="secondary clear-filters" onClick={()=>{setQuery('');setDateFrom('');setDateTo('');setMethod('');setActiveOnly(user.role!=='admin');}}>Filtreleri temizle</button>
             <span className="history-count">{total} kayıt</span></div>
-          <div className="table-wrap"><table><thead><tr><th>KİŞİ</th><th>TELEFON</th><th>GİRİŞ</th><th>ÇIKIŞ</th><th>YÖNTEM</th><th>DURUM / İŞLEM</th></tr></thead>
+          <div className="table-wrap"><table><thead><tr><th scope="col">KİŞİ</th><th scope="col">TELEFON</th><th scope="col">GİRİŞ</th><th scope="col">ÇIKIŞ</th><th scope="col">YÖNTEM</th><th scope="col">DURUM / İŞLEM</th></tr></thead>
             <tbody>{visits.length?visits.map(v=><tr key={v.id}><td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td>
               <td>{v.phone}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
               <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
