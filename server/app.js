@@ -13,7 +13,11 @@ import { cleanPerson, phoneLookupVariants, issueQrToken, validateQrToken, receip
 const app=express();
 app.set('trust proxy',1);
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy:false }));
+app.use(helmet({
+  contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],fontSrc:["'self'",'data:'],imgSrc:["'self'",'data:'],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],connectSrc:["'self'"],objectSrc:["'none'"],frameAncestors:["'none'"]}},
+  permissionsPolicy:{features:{camera:[],microphone:[],geolocation:[],payment:[]}}
+}));
+app.use((req,res,next)=>{res.removeHeader('Server');next();});
 app.use(express.json({limit:'15kb'}));
 app.use(cookieParser());
 function error(msg,status=400){return Object.assign(new Error(msg),{status});}
