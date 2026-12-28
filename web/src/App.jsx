@@ -48,18 +48,18 @@ function PersonFields({value,setValue,exitOnly=false}){
   </div>;
 }
 function formatPhone(value){
-  const digits=String(value||'').replace(/\\D/g,'');
+  const digits=String(value||'').replace(/\D/g,'');
   let local=digits;
   if(digits.startsWith('0090'))local=digits.slice(4);
   else if(digits.startsWith('90')&&digits.length===12)local=digits.slice(2);
   else if(digits.startsWith('0')&&digits.length===11)local=digits.slice(1);
-  if(/^5\\d{9}$/.test(local))return '0'+local.slice(0,3)+' '+local.slice(3,6)+' '+local.slice(6,8)+' '+local.slice(8);
+  if(/^5\d{9}$/.test(local))return '0'+local.slice(0,3)+' '+local.slice(3,6)+' '+local.slice(6,8)+' '+local.slice(8);
   return value||'—';
 }
 function validatePersonFields(firstName,lastName,phone){
-  const namePattern=/^[\\p{L} '-]{2,60}$/u;
+  const namePattern=/^[\p{L} '-]{2,60}$/u;
   if(!namePattern.test(String(firstName||'').trim())||!namePattern.test(String(lastName||'').trim()))return 'Ad ve soyad 2-60 geçerli karakter içermelidir.';
-  const digits=String(phone||'').replace(/\\D/g,'');
+  const digits=String(phone||'').replace(/\D/g,'');
   if(digits.length<10||digits.length>15)return 'Telefon numarası 10-15 rakam içermelidir.';
   return '';
 }
@@ -121,7 +121,7 @@ function PublicForm({theme,toggleTheme}){
     try{
       if(!token)throw new Error('QR kodu bulunamadı.');
       const submitted = Object.fromEntries(new FormData(e.currentTarget));
-      const validation=isExit?(!/^\\d{10,15}$/.test(String(submitted.phone||'').replace(/\\D/g,''))?'Telefon numarası 10-15 rakam içermelidir.':''):validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);
+      const validation=isExit?(!/^\d{10,15}$/.test(String(submitted.phone||'').replace(/\D/g,''))?'Telefon numarası 10-15 rakam içermelidir.':''):validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);
       if(validation)throw new Error(validation);
       // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const data=isExit
@@ -229,7 +229,7 @@ function StaffForm(){
   async function submit(e){e.preventDefault();setError('');setMessage('');
     const name=form.name.trim(),email=form.email.trim().toLowerCase();
     if(name.length<2||name.length>120){setError('Ad soyad 2-120 karakter arasında olmalıdır.');return;}
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){setError('Geçerli bir e-posta adresi girin.');return;}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){setError('Geçerli bir e-posta adresi girin.');return;}
     if(form.password.length<12||form.password.length>128){setError('Şifre 12-128 karakter arasında olmalıdır.');return;}
     try{await api('/staff','POST',{...form,name,email});setMessage('Personel hesabı oluşturuldu.');setForm({name:'',email:'',password:'',role:'guard'});await loadStaff();}
     catch(e){setError(e.message);}}
