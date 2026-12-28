@@ -105,3 +105,16 @@ export function validateArchiveTransition(visit, action) {
   }
   return true;
 }
+
+export function validateDateRange(query={},required=false){
+  const from=String(query.from||'').trim(),to=String(query.to||'').trim();
+  const valid=value=>{
+    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+    const date=new Date(value+'T00:00:00.000Z');
+    return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
+  };
+  if((from&&!valid(from))||(to&&!valid(to)))throw Object.assign(new Error('Tarih YYYY-AA-GG biçiminde olmalıdır.'),{status:400});
+  if(from&&to&&from>to)throw Object.assign(new Error('Başlangıç tarihi bitiş tarihinden sonra olamaz.'),{status:400});
+  if(required&&(!from||!to))throw Object.assign(new Error('Başlangıç ve bitiş tarihlerini seçin.'),{status:400});
+  return {from,to};
+}
