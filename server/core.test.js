@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPerson, normalizePhone, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition } from './core.js';
+import { cleanPerson, normalizePhone, phoneLookupVariants, issueQrToken, validateQrToken, receiptCode, receiptHash, csvCell, validateArchiveTransition, validateDateRange } from './core.js';
 
 process.env.QR_SIGNING_SECRET='unique-test-secret-longer-than-thirty-two-characters';
 
@@ -97,4 +97,23 @@ test('CSV tehlikeli baştaki boşluk ve formül karakterlerini kaçırır',()=>{
 });
 test('Arşiv işlemi bilinmeyen eylemi reddeder',()=>{
   assert.throws(()=>validateArchiveTransition({exit_at:'2026-11-29 10:30:00',archived_at:null},'delete'),e=>e.status===400);
+});
+
+test('Geçerli tarih aralığı aynen döndürülür',()=>{
+  assert.deepEqual(validateDateRange({from:'2026-12-01',to:'2026-12-28'}),{from:'2026-12-01',to:'2026-12-28'});
+});
+test('Ters tarih aralığı reddedilir',()=>{
+  assert.throws(()=>validateDateRange({from:'2026-12-29',to:'2026-12-28'}),e=>e.status===400);
+});
+test('Gerçek olmayan takvim tarihleri reddedilir',()=>{
+  assert.throws(()=>validateDateRange({from:'2026-02-30',to:'2026-03-01'}),e=>e.status===400);
+});
+test('Tarih biçimi geçersiz olduğunda hata döner',()=>{
+  assert.throws(()=>validateDateRange({from:'28/12/2026',to:'2026-12-28'}),e=>e.status===400);
+});
+test('Zorunlu rapor tarihleri boş bırakılamaz',()=>{
+  assert.throws(()=>validateDateRange({from:'2026-12-01'},true),e=>e.status===400);
+});
+test('İsteğe bağlı tarih aralığı boş olabilir',()=>{
+  assert.deepEqual(validateDateRange({}),{from:'',to:''});
 });
