@@ -160,7 +160,7 @@ app.patch('/api/staff/:id/password',auth,onlyAdmin,wrap(async(req,res)=>{
   const id=Number(req.params.id),password=String(req.body?.password||'');
   if(!Number.isSafeInteger(id)||id<1) throw error('Geçersiz personel numarası.');
   if(password.length<12||password.length>128) throw error('Yeni şifre 12-128 karakter arasında olmalıdır.');
-  const [staff]=await db.execute("SELECT id,name FROM users WHERE id=? AND role='guard' LIMIT 1",[id]);
+  const [staff]=await db.execute("SELECT id,name FROM users WHERE id=? LIMIT 1",[id]);
   if(!staff.length) throw error('Güvenlik görevlisi bulunamadı.',404);
   await db.execute('UPDATE users SET password_hash=?,session_version=session_version+1 WHERE id=?',
     [await bcrypt.hash(password,12),id]);
