@@ -47,6 +47,22 @@ function PersonFields({value,setValue,exitOnly=false}){
       onChange={onField('phone')} onInput={onField('phone')}/></label>
   </div>;
 }
+function formatPhone(value){
+  const digits=String(value||'').replace(/\\D/g,'');
+  let local=digits;
+  if(digits.startsWith('0090'))local=digits.slice(4);
+  else if(digits.startsWith('90')&&digits.length===12)local=digits.slice(2);
+  else if(digits.startsWith('0')&&digits.length===11)local=digits.slice(1);
+  if(/^5\\d{9}$/.test(local))return '0'+local.slice(0,3)+' '+local.slice(3,6)+' '+local.slice(6,8)+' '+local.slice(8);
+  return value||'—';
+}
+function validatePersonFields(firstName,lastName,phone){
+  const namePattern=/^[\\p{L} '-]{2,60}$/u;
+  if(!namePattern.test(String(firstName||'').trim())||!namePattern.test(String(lastName||'').trim()))return 'Ad ve soyad 2-60 geçerli karakter içermelidir.';
+  const digits=String(phone||'').replace(/\\D/g,'');
+  if(digits.length<10||digits.length>15)return 'Telefon numarası 10-15 rakam içermelidir.';
+  return '';
+}
 function Alert({message,kind='error'}){return message?<div className={'alert '+kind}>{message}</div>:null;}
 function useConfirmDialog(){
   const [message,setMessage]=useState('');
@@ -104,9 +120,10 @@ function PublicForm({theme,toggleTheme}){
     e.preventDefault();setError('');setBusy(true);
     try{
       if(!token)throw new Error('QR kodu bulunamadı.');
-      if(!isExit){const firstName=String(form.firstName||'').trim(),lastName=String(form.lastName||'').trim();if(firstName.length<2||lastName.length<2)throw new Error('Ad ve soyad en az 2 karakter olmalıdır.');}
-      // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const submitted = Object.fromEntries(new FormData(e.currentTarget));
+      const validation=isExit?(!/^\\d{10,15}$/.test(String(submitted.phone||'').replace(/\\D/g,''))?'Telefon numarası 10-15 rakam içermelidir.':''):validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);
+      if(validation)throw new Error(validation);
+      // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const data=isExit
         ? await api('/visits/qr-exit','POST',{token,phone:String(submitted.phone||''),receiptCode:String(submitted.receiptCode||'').trim()})
         : await api('/visits/qr','POST',{
@@ -188,6 +205,7 @@ function ManualEntry({afterAdd}){
   async function submit(e){e.preventDefault();setBusy(true);setError('');
     try{
       const submitted=Object.fromEntries(new FormData(e.currentTarget));
+      const validation=validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);if(validation)throw new Error(validation);
       const data=await api('/visits/manual','POST',{
         firstName:String(submitted.firstName||''),lastName:String(submitted.lastName||''),phone:String(submitted.phone||'')
       });
@@ -379,7 +397,7 @@ function ArchiveRecords(){
     <div className="history-count archive-count">{data.total} arşivlenmiş kayıt</div>
     <div className="table-wrap"><table><thead><tr><th scope="col">KİŞİ</th><th scope="col">TELEFON</th><th scope="col">GİRİŞ</th><th scope="col">ÇIKIŞ</th><th scope="col">YÖNTEM</th><th scope="col">ARŞİVLENME</th><th scope="col">ARŞİVLEYEN</th><th scope="col">İŞLEM</th></tr></thead>
       <tbody>{data.visits.length?data.visits.map(v=><tr key={v.id}>
-        <td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td><td>{v.phone}</td>
+        <td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td><td>{formatPhone(v.phone)}</td>
         <td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
         <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
         <td><DateCell value={v.archivedAt}/></td><td>{v.archivedByName}</td>
@@ -525,7 +543,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
             <span className="history-count">{total} kayıt</span></div>
           <div className="table-wrap"><table><thead><tr><th scope="col">KİŞİ</th><th scope="col">TELEFON</th><th scope="col">GİRİŞ</th><th scope="col">ÇIKIŞ</th><th scope="col">YÖNTEM</th><th scope="col">DURUM / İŞLEM</th></tr></thead>
             <tbody>{visits.length?visits.map(v=><tr key={v.id}><td><b>{v.firstName} {v.lastName}</b><small>#{v.id}</small></td>
-              <td>{v.phone}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
+              <td>{formatPhone(v.phone)}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
               <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
               <td>{v.exitAt?<span className="row-actions"><Pill>Çıkış yaptı</Pill>{user.role==='admin'&&<button type="button" disabled={busy} className="archive-btn" onClick={()=>archiveVisit(v.id)}>Arşivle</button>}</span>:<button disabled={busy} className="exit-btn" onClick={()=>exitVisit(v.id)}>Çıkış ver →</button>}</td></tr>):
               <tr><td className="empty-state" colSpan="6">Filtrelerle eşleşen ziyaretçi kaydı bulunamadı.</td></tr>}</tbody></table></div>
