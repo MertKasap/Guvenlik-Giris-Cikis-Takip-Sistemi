@@ -118,3 +118,8 @@ export function validateDateRange(query={},required=false){
   if(required&&(!from||!to))throw Object.assign(new Error('Başlangıç ve bitiş tarihlerini seçin.'),{status:400});
   return {from,to};
 }
+
+export function hasAdminAccess(user){return user?.role==='admin';}
+export function canChangeStaffAccess({targetRole,targetActive,nextRole,nextActive,activeAdminCount}){
+  return !(targetRole==='admin'&&Boolean(targetActive)&&(!nextActive||nextRole!=='admin')&&Number(activeAdminCount)<=1);
+}
