@@ -109,7 +109,7 @@ export function validateArchiveTransition(visit, action) {
 export function validateDateRange(query={},required=false){
   const from=String(query.from||'').trim(),to=String(query.to||'').trim();
   const valid=value=>{
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
     const date=new Date(value+'T00:00:00.000Z');
     return !Number.isNaN(date.getTime())&&date.toISOString().slice(0,10)===value;
   };
