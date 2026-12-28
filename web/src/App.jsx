@@ -92,6 +92,7 @@ function PublicForm({theme,toggleTheme}){
     e.preventDefault();setError('');setBusy(true);
     try{
       if(!token)throw new Error('QR kodu bulunamadı.');
+      if(!isExit){const firstName=String(form.firstName||'').trim(),lastName=String(form.lastName||'').trim();if(firstName.length<2||lastName.length<2)throw new Error('Ad ve soyad en az 2 karakter olmalıdır.');}
       // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const submitted = Object.fromEntries(new FormData(e.currentTarget));
       const data=isExit
@@ -123,7 +124,7 @@ function PublicForm({theme,toggleTheme}){
     </div>:<><div className="big-symbol">{isExit?'↗':'↘'}</div>
     <h1>{isExit?'Güvenli çıkış kaydı':'Güvenli giriş kaydı'}</h1>
     <p className="muted">{isExit?'Çıkış için girişte yazdığınız telefon numarasını ve size verilen özel kodu girin. Telefonu 05... veya +905... biçiminde yazabilirsiniz.':'İçeri giriş için ad, soyad ve telefon bilgilerinizi girin. Giriş saati otomatik kaydedilir.'}</p>
-    <form onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm} exitOnly={isExit}/>
+    <form noValidate onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm} exitOnly={isExit}/>
       {isExit&&<label className="extra-field">Girişte verilen çıkış kodu
         <input required name="receiptCode" autoComplete="off" value={receipt} onChange={e=>setReceipt(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX (eski kodlar da geçerli)"/>
       </label>}
@@ -182,7 +183,7 @@ function ManualEntry({afterAdd}){
     catch(err){setError(err.message);}finally{setBusy(false);}
   }
   return <section className="section-card"><div className="section-heading"><div><h3>Manuel giriş kaydı</h3><p className="muted">Ziyaretçi QR kullanamıyorsa kayıt oluşturun.</p></div><span className="section-icon">✎</span></div>
-    <form onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm}/>
+    <form noValidate onSubmit={submit} autoComplete="on"><PersonFields value={form} setValue={setForm}/>
       <p className="tiny muted">Giriş saati sunucuda otomatik kaydedilir.</p><Alert message={error}/>
       {result&&<Alert kind="success" message={'Kayıt #'+result.id+' oluşturuldu. QR çıkışı için özel kod: '+result.receiptCode}/>}
       <button disabled={busy} className="primary full">{busy?'Kaydediliyor…':'+ Giriş kaydı oluştur'}</button></form>
@@ -195,12 +196,16 @@ function StaffForm(){
   const loadStaff=useCallback(async()=>{try{const r=await api('/staff');setStaff(r.staff||[]);}catch(e){setError(e.message);}},[]);
   useEffect(()=>{loadStaff();},[loadStaff]);
   async function submit(e){e.preventDefault();setError('');setMessage('');
-    try{await api('/staff','POST',form);setMessage('Personel hesabı oluşturuldu.');setForm({name:'',email:'',password:'',role:'guard'});await loadStaff();}
+    const name=form.name.trim(),email=form.email.trim().toLowerCase();
+    if(name.length<2||name.length>120){setError('Ad soyad 2-120 karakter arasında olmalıdır.');return;}
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)){setError('Geçerli bir e-posta adresi girin.');return;}
+    if(form.password.length<12||form.password.length>128){setError('Şifre 12-128 karakter arasında olmalıdır.');return;}
+    try{await api('/staff','POST',{...form,name,email});setMessage('Personel hesabı oluşturuldu.');setForm({name:'',email:'',password:'',role:'guard'});await loadStaff();}
     catch(e){setError(e.message);}}
   async function resetPassword(person){
     const password=resetPasswords[person.id]||'';
     if(password.length<12){setResetMessages(v=>({...v,[person.id]:'Şifre en az 12 karakter olmalıdır.'}));return;}
-    if(!confirm(person.name+' adlı görevlinin şifresi sıfırlansın mı?'))return;
+    if(!window.confirm(person.name+' adlı görevlinin şifresi sıfırlansın mı?'))return;
     setBusyId(person.id);setResetMessages(v=>({...v,[person.id]:''}));
     try{await api('/staff/'+person.id+'/password','PATCH',{password});setResetPasswords(v=>({...v,[person.id]:''}));
       setResetMessages(v=>({...v,[person.id]:'Şifre güncellendi. Görevlinin açık oturumları kapatıldı.'}));}
@@ -209,9 +214,9 @@ function StaffForm(){
   }
   return <div className="staff-manager">
     <section className="section-card"><div className="section-heading"><div><h3>Personel hesabı oluştur</h3><p className="muted">Yeni güvenlik görevlisi hesabı ekleyin.</p></div></div>
-      <form onSubmit={submit} className="staff-form"><label>Ad Soyad<input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
-        <label>E-posta<input required type="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
-        <label>İlk şifre (en az 12 karakter)<input required type="password" minLength="12" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
+      <form noValidate onSubmit={submit} className="staff-form"><label>Ad Soyad<input required maxLength="120" autoComplete="name" value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
+        <label>E-posta<input required type="email" maxLength="191" autoComplete="email" value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
+        <label>İlk şifre (en az 12 karakter)<input required type="password" autoComplete="new-password" minLength="12" maxLength="128" value={form.password} onChange={e=>setForm({...form,password:e.target.value})}/></label>
         <label>Yetki<select value={form.role} onChange={e=>setForm({...form,role:e.target.value})}><option value="guard">Güvenlik görevlisi</option><option value="admin">Yönetici</option></select></label>
         <Alert message={error}/><Alert message={message} kind="success"/><button className="primary">Hesap oluştur</button></form>
     </section>
@@ -244,7 +249,7 @@ function Reports({isAdmin}){
   const load=useCallback(async()=>{
     if(!from||!to)return;
     if(from>to){setData(null);setError('Başlangıç tarihi bitiş tarihinden sonra olamaz.');setBusy(false);return;}
-    setBusy(true);setError('');
+    setData(null);setBusy(true);setError('');
     try{setData(await api('/reports/range?from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to)));}
     catch(e){setError(e.message);setData(null);}
     finally{setBusy(false);}
@@ -372,9 +377,7 @@ function ArchiveRecords(){
   </section>;
 }
 function NotificationCenter({notifications,unreadCount,readCount,open,onToggle,onRead,onReadAll,onDeleteRead}){
-  const formatTime=value=>value?new Date(String(value).replace(' ','T')).toLocaleString('tr-TR',{
-    day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'
-  }):'';
+  const formatTime=value=>{if(!value)return '';const raw=String(value);const [date,time='']=raw.split(' ');const [y,m,d]=date.split('-');return `${d}.${m} ${time.slice(0,5)}`;};
   return <div className="notification-center">
     <button type="button" className="notification-trigger" onClick={onToggle}
       aria-label="Bildirimleri aç" aria-expanded={open} title="Bildirimler">
