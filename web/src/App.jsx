@@ -510,7 +510,7 @@ function Dashboard({user,onLogout,theme,toggleTheme}){
               <td>{v.phone}</td><td><DateCell value={v.entryAt}/></td><td><DateCell value={v.exitAt}/></td>
               <td><Pill tone="info">{v.method==='qr'?'QR':'Manuel'}</Pill></td>
               <td>{v.exitAt?<span className="row-actions"><Pill>Çıkış yaptı</Pill>{user.role==='admin'&&<button type="button" disabled={busy} className="archive-btn" onClick={()=>archiveVisit(v.id)}>Arşivle</button>}</span>:<button disabled={busy} className="exit-btn" onClick={()=>exitVisit(v.id)}>Çıkış ver →</button>}</td></tr>):
-              <tr><td className="empty-state" colSpan="6">Henüz bu filtreye uygun kayıt bulunmuyor.</td></tr>}</tbody></table></div>
+              <tr><td className="empty-state" colSpan="6">Filtrelerle eşleşen ziyaretçi kaydı bulunamadı.</td></tr>}</tbody></table></div>
           <div className="pagination"><span>{total} kayıt · Sayfa {page}/{Math.max(1,Math.ceil(total/50))}</span>
             <div><button className="secondary" disabled={page<=1} onClick={()=>setPage(v=>v-1)}>Önceki</button>
               <button className="secondary" disabled={page>=Math.max(1,Math.ceil(total/50))} onClick={()=>setPage(v=>v+1)}>Sonraki</button></div></div>
