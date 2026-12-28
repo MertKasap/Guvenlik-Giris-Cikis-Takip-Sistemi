@@ -60,7 +60,9 @@ function formatPhone(value){
 function validatePersonFields(firstName,lastName,phone){
   const namePattern=/^[\p{L} '-]{2,60}$/u;
   if(!namePattern.test(String(firstName||'').trim())||!namePattern.test(String(lastName||'').trim()))return 'Ad ve soyad 2-60 geçerli karakter içermelidir.';
-  const digits=String(phone||'').replace(/\D/g,'');
+  const rawPhone=String(phone||'').trim();
+  if(/[^\d+()\s.-]/.test(rawPhone))return 'Telefon yalnızca rakam ve telefon ayraçları içerebilir.';
+  const digits=rawPhone.replace(/\D/g,'');
   if(digits.length<10||digits.length>15)return 'Telefon numarası 10-15 rakam içermelidir.';
   return '';
 }
@@ -122,7 +124,7 @@ function PublicForm({theme,toggleTheme}){
     try{
       if(!token)throw new Error('QR kodu bulunamadı.');
       const submitted = Object.fromEntries(new FormData(e.currentTarget));
-      const validation=isExit?(!/^\d{10,15}$/.test(String(submitted.phone||'').replace(/\D/g,''))?'Telefon numarası 10-15 rakam içermelidir.':''):validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);
+      const validation=isExit?((/[^\d+()\s.-]/.test(String(submitted.phone||''))||String(submitted.phone||'').replace(/\D/g,'').length<10||String(submitted.phone||'').replace(/\D/g,'').length>15)?'Telefon numarasını kontrol edin.':''):validatePersonFields(submitted.firstName,submitted.lastName,submitted.phone);
       if(validation)throw new Error(validation);
       // Telefonun otomatik doldurması React olayını tetiklemezse gerçek form değerlerini de al.
       const data=isExit
