@@ -426,3 +426,10 @@ html[data-theme="dark"] .notification-heading-actions button.delete-read:hover:n
 html[data-theme="dark"] .confirm-dialog{background:#142238;border-color:#31445e;color:#e7eef8}
 html[data-theme="dark"] .confirm-dialog p{color:#b5c3d6}
 @media(max-width:480px){.confirm-dialog{padding:20px}.confirm-dialog>div{display:grid;grid-template-columns:1fr 1fr}}
+
+.center-column{margin-inline:auto}
+.table-wrap td{vertical-align:middle}
+.table-wrap td:last-child{min-width:150px}
+.staff-inactive{opacity:.68}
+.staff-reset select{min-width:0}
+@media(max-width:760px){.staff-reset select,.staff-reset>button{width:100%}}
