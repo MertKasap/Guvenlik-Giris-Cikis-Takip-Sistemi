@@ -399,3 +399,19 @@ html[data-theme="dark"] .notification-heading-actions button.delete-read:hover:n
   .notification-heading-actions{display:grid;grid-template-columns:1fr 1fr}
   .notification-heading-actions button{white-space:normal;line-height:1.25}
 }
+
+
+/* Accessibility, compact tables and robust responsive sizing */
+.audit-description{max-width:360px;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.table-wrap td:first-child b{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block;vertical-align:bottom}
+.table-wrap table{table-layout:auto}
+.table-wrap th{white-space:nowrap}
+.search-field,input[aria-label="Kayıt ara"]{min-width:0;width:100%;max-width:100%}
+@media(min-width:761px){.center-column{margin-inline:auto}.main-content{min-width:0}.audit-description{min-width:180px}}
+@media(max-width:760px){
+  .audit-description{min-width:180px;max-width:260px}
+  .table-wrap{width:100%;max-width:100%}
+  .main-area,.main-content,.section-card{min-width:0}
+  .topbar-actions{gap:5px}
+  .notification-center{position:static}
+}
