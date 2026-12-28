@@ -1,7 +1,9 @@
 import crypto from 'node:crypto';
 
 export function normalizePhone(input) {
-  const raw = String(input ?? '').trim().replace(/[^\d+]/g, '');
+  const source=String(input ?? '').trim();
+  if(/[^\\d+()\\s.-]/.test(source)) throw Object.assign(new Error('Telefon yalnızca rakam ve telefon ayraçları içerebilir.'),{status:400});
+  const raw = source.replace(/[^\\d+]/g, '');
   const digits = raw.replace(/^\+/, '');
   let local = null;
   if (/^5\d{9}$/.test(digits)) local = digits;
