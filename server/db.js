@@ -19,6 +19,7 @@ const schema = [
     email VARCHAR(191) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('admin','guard') NOT NULL DEFAULT 'guard',
+    active TINYINT(1) NOT NULL DEFAULT 1,
     session_version INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`,
@@ -78,6 +79,7 @@ export async function initDatabase() {
     if(!rows.length) await db.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
   }
   await ensureColumn('users','session_version','INT NOT NULL DEFAULT 0');
+  await ensureColumn('users','active','TINYINT(1) NOT NULL DEFAULT 1');
   await ensureColumn('visits','archived_at','DATETIME NULL');
   await ensureColumn('visits','archived_by','BIGINT UNSIGNED NULL');
   const [archiveIndexes]=await db.execute(
