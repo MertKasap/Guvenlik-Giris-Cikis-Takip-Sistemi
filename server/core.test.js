@@ -117,3 +117,28 @@ test('Zorunlu rapor tarihleri boş bırakılamaz',()=>{
 test('İsteğe bağlı tarih aralığı boş olabilir',()=>{
   assert.deepEqual(validateDateRange({}),{from:'',to:''});
 });
+
+import { allowedDashboardTabs, resolveDashboardTab, routeForTab } from '../web/src/routes.js';
+test('Güvenlik görevlisi yalnızca ortak menülere erişebilir',()=>{
+  assert.deepEqual(allowedDashboardTabs('guard'),['overview','visits','entry','qr','reports']);
+});
+test('Yönetici arşiv, denetim ve personel menülerine erişebilir',()=>{
+  assert.deepEqual(allowedDashboardTabs('admin'),['overview','visits','entry','qr','reports','archive','audit','staff']);
+});
+for(const restricted of ['/archive','/audit','/staff','/admin','/arsiv','/islem-gecmisi','/personel','/personel-yonetimi']){
+  test('Güvenlik görevlisi kısıtlı rotaya doğrudan giremez: '+restricted,()=>{
+    assert.equal(resolveDashboardTab(restricted,'guard'),'overview');
+  });
+}
+test('Bilinmeyen rota güvenli varsayılan ekrana döner',()=>{
+  assert.equal(resolveDashboardTab('/unknown','admin'),'overview');
+});
+test('Yönetici doğrudan arşiv, denetim ve personel rotalarına girebilir',()=>{
+  assert.equal(resolveDashboardTab('/archive','admin'),'archive');
+  assert.equal(resolveDashboardTab('/audit','admin'),'audit');
+  assert.equal(resolveDashboardTab('/staff','admin'),'staff');
+});
+test('Genel bakış kök URL kullanır; diğer menüler kendi rotalarını kullanır',()=>{
+  assert.equal(routeForTab('overview'),'/');
+  assert.equal(routeForTab('visits'),'/visits');
+});
