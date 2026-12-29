@@ -576,9 +576,6 @@ export default function App(){
   const toggleTheme=useCallback(()=>setTheme(current=>current==='dark'?'light':'dark'),[]);
   const [user,setUser]=useState(null),[loading,setLoading]=useState(true);
   useEffect(()=>{
-    document.documentElement.dataset.theme=theme;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content',theme==='dark'?'#0b1424':'#093A56');
-    try{window.localStorage.setItem('kostu-theme',theme);}catch{}
   },[theme]);
   useEffect(()=>{if(['entry','exit'].includes(publicMode)){setLoading(false);return;}
     api('/auth/me').then(x=>setUser(x.user)).catch(()=>setUser(null)).finally(()=>setLoading(false));
